@@ -144,3 +144,28 @@ misma sesión. Una portada fija de varios segundos cansa a la tercera vez.
 
 El service worker sube `SHELL_CACHE` pero conserva `ASSET_CACHE`: renombrarla
 borraría los sprites que el usuario ya tiene para usar sin conexión.
+
+---
+
+### El cajón de la ficha son dos cajas, no una
+
+`.dex-right` solo se desliza y `.ficha-chasis` solo gira. Con un único elemento,
+la pestaña que asoma cerrada se deformaba con la perspectiva. Durante el
+arrastre se escriben los `transform` a mano y no una variable CSS: heredada,
+obligaría a recalcular el estilo de toda la ficha en cada fotograma.
+
+---
+
+### Abrir la ficha añade una entrada al historial
+
+Es la excepción a «replaceState y no push». En un móvil, «atrás» con un panel
+abierto tiene que cerrarlo, no sacarte de la app. La entrada de debajo se marca
+con `bajoFicha` para distinguir «atrás» de seguir un enlace `#/pokemon/N`, que
+también dispara `popstate`.
+
+---
+
+### DATOS fija en monitores anchos
+
+Desde 1600 px `showPanel` deja DATOS a la izquierda y las teclas cambian solo la
+derecha. Se reutilizan los mismos paneles: ni datos ni render duplicados.

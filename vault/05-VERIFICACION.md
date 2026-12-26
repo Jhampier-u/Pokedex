@@ -225,6 +225,17 @@ a `34px`). Por eso el CSS usa siempre las variables y no `env()` directo.
 Las filas de datos salieron un 15 % más altas en iPhone que en Chromium. No des
 por hecho un alto: fuerza `min-height` en el vecino y mira si algo se solapa.
 
+### `cqh` vale 0 si el alto no es definido
+
+La pantalla principal se mide con `cqh`. Si algún padre usa `min-height` en vez
+de `height`, `cqh` da 0 y el Pokémon desaparece sin ningún error.
+
+### Probar el arrastre de la ficha
+
+Con `PointerEvent` sintéticos (`pointerType: "touch"`, mismo `pointerId`). Tras
+arrastrar, el siguiente `.click()` sin `pointerdown` se ignora a propósito: usa
+clics reales o manda antes el `pointerdown`.
+
 ## Valores buenos para contrastar
 
 | Comprobación | Valor correcto |

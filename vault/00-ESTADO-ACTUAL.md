@@ -8,7 +8,7 @@
 | | |
 |---|---|
 | Rama | `main`, sincronizada con `origin/main` |
-| Último trabajo | Dos fallos vistos en un iPhone: sprite sobre los datos y galería sin salida (`git log -1` para el hash) |
+| Último trabajo | Ficha como segunda pantalla en móvil y PC a todo el ancho (`git log -1` para el hash) |
 | Árbol de trabajo | Limpio, todo pusheado |
 | Remoto | https://github.com/Jhampier-u/Pokedex |
 | Desplegado | https://jhampier-u.github.io/Pokedex/ (GitHub Pages, verificado) |
@@ -16,6 +16,15 @@
 | Servidor local | `python -m http.server 5599` (ya está en `.claude/launch.json` como `pokedex-static`) |
 
 ## Qué se acaba de terminar
+
+**La ficha es la segunda pantalla (Tanda 25).** En móvil y tablet la mitad
+derecha espera plegada en el borde: se saca tirando de la pestaña «FICHA», gira
+sobre su bisagra y se guarda arrastrando, con ✕, tocando fuera o con «atrás».
+El aparato cabe en la ventana sin scroll.
+
+**PC a todo el ancho.** Carcasas moldeadas sobre fondo oscuro, carril del
+catálogo (desde 1240 px), dos pantallas de ficha a la vez (desde 1600 px),
+hexágono de stats, y diana y nombre japonés en la pantalla principal.
 
 **Dos fallos vistos en un iPhone real (Tanda 24).** El sprite de la ficha tapaba
 «Altura», «Peso» y «Exp. base», y la galería de sprites no se podía cerrar
@@ -38,7 +47,8 @@ nuevos y atajos.
 
 ## Qué toca ahora
 
-1. **Confirmar la Tanda 24 en el iPhone** y probar la instalación en Android.
+1. **Probar el cajón de la ficha en el iPhone** (arrastre, gesto de «atrás») y
+   la instalación en Android.
 2. **Mirar la fluidez de las animaciones en un dispositivo de verdad**: el
    panel de pruebas pinta ~1 fotograma por segundo y no permite juzgarla.
 3. El resto, en [`03-PENDIENTES.md`](03-PENDIENTES.md).

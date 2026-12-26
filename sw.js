@@ -9,7 +9,7 @@
 //   · Sprites y respuestas de PokéAPI → cache-first. Son inmutables, así que
 //     una vez descargados no vuelve a hacer falta la red.
 // ════════════════════════════════════════════════════════
-const SHELL_CACHE = "pokedex-shell-v3";
+const SHELL_CACHE = "pokedex-shell-v4";
 // Versión propia: subir la de la app no debe borrar los sprites ya guardados,
 // que son lo que permite usarla sin conexión.
 const ASSET_CACHE = "pokedex-assets-v2";

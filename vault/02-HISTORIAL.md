@@ -553,6 +553,29 @@ corregido hasta 230 px (hueco de 16 o más); cierre con la ✕ y tocando fuera; 
 alcanzable en las cinco ventanas con 59 px de barra simulada; 320, 402, 768,
 812×375 y 1366. **Sin verificar** en Safari.
 
+## Tanda 25 — La ficha como segunda pantalla y PC a todo el ancho
+
+Petición: en PC, aprovechar el espacio; en móvil, que DATOS, STATS, etc. salgan
+de una pestaña desplegable por la derecha, como la segunda pantalla.
+
+**Móvil y tablet (<1000 px).** `.dex-right` es un cajón fijo. La caja se desliza
+y `.ficha-chasis`, dentro, gira sobre la bisagra; la mitad izquierda se retira.
+Sigue al dedo y al soltar decide por velocidad o por posición. Al abrirse, las
+teclas suben en cascada y la pantalla se enciende. También abre tocando al
+Pokémon. Lleva cabecera propia con anterior y siguiente.
+
+**PC.** Ancho máximo de 1480 a 2200 px. Carril virtualizado (unas 20 filas en el
+DOM), DATOS fija más una segunda pantalla desde 1600 px, visor de capturados.
+
+**Para todos**: hexágono de stats y total, diana giratoria y nombre japonés
+(`names` de la especie). La silueta de «¿Quién es?» llena su recuadro.
+
+**Verificado** con eventos táctiles sintéticos: arrastre a medias, gesto rápido,
+gesto vertical (no cierra), velo, «atrás», Escape, enlace y cambio de modo con
+la ficha abierta. Tamaños 320, 375, 390, 768, 812×375, 1024, 1366 y 1823; las
+cinco secciones sin desbordar; filtros, lista y vacío; carril con filtro, clic y
+marcas. **Sin verificar**: dedo real, Safari y fluidez.
+
 ## Correcciones a lo que dije por el camino
 
 Tres cosas que reporté mal y conviene no repetir:

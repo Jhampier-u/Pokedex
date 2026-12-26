@@ -11,7 +11,7 @@ Idioma de la interfaz, comentarios y commits: **español**.
 ```
 index.html               ~650 líneas  Estructura y los 6 modos
 styles.css              ~3150 líneas  Estilos de los modos y sus piezas
-device.css               ~700 líneas  Carcasa, cabecera, pantalla, botonera,
+device.css               ~1000 líneas Carcasa, cabecera, pantalla, botonera,
                                       arranque y TODOS los puntos de corte
 js/index.js             ~5800 líneas  Toda la lógica
 sw.js                                 Service worker (offline)

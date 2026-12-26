@@ -149,11 +149,18 @@
 
       <!-- ═══ EL DISPOSITIVO: pantalla y mandos | bisagra | ficha ═══ -->
       <div class="dex hidden" id="dex">
+        <!-- Carril del catálogo: solo en pantallas anchas (ver device.css) -->
+        <aside class="dex-rail" aria-label="Catálogo">
+          <div class="rail-head" aria-hidden="true"><i class="bezel-led"></i><span>CATÁLOGO</span></div>
+          <div class="rail-list" id="railList" tabindex="-1"><div class="rail-pista" id="railPista"></div></div>
+        </aside>
         <div class="dex-half dex-left">
           <div class="bezel">
             <div class="bezel-dots" aria-hidden="true"><i></i><i></i></div>
             <section class="stage-section" aria-label="Pantalla principal">
               <div class="stage-aura" id="stageAura"></div>
+              <div class="stage-radar" aria-hidden="true"></div>
+              <span class="stage-kana" id="stageKana" lang="ja" aria-hidden="true"></span>
               <div class="stage-hud">
                 <span class="stage-info-num" id="stageNum">#000</span>
                 <span class="stage-info-genus" id="stageGenus">Pokémon</span>
@@ -195,7 +202,22 @@
 
         <div class="dex-hinge" aria-hidden="true"></div>
 
-        <div class="dex-half dex-right">
+        <!-- En móvil y tablet la mitad derecha es un cajón: la segunda pantalla
+             de la Pokédex, que se saca tirando de la pestaña del borde -->
+        <div class="ficha-velo" id="fichaVelo" aria-hidden="true"></div>
+        <div class="dex-half dex-right" id="ficha">
+          <button class="ficha-tirador" id="fichaTirador" aria-expanded="false" aria-controls="fichaChasis" aria-label="Abrir la ficha">
+            <i class="tirador-flecha" aria-hidden="true"></i><span aria-hidden="true">FICHA</span>
+          </button>
+          <div class="ficha-chasis" id="fichaChasis">
+          <div class="ficha-cab">
+            <span class="ficha-mini"><img id="fichaMini" crossorigin="anonymous" data-fit alt=""/></span>
+            <div class="ficha-quien"><span id="fichaNum">#000</span><b id="fichaNombre">—</b></div>
+            <button class="ficha-nav" id="fichaPrev" aria-label="Pokémon anterior">◀</button>
+            <button class="ficha-nav" id="fichaNext" aria-label="Pokémon siguiente">▶</button>
+            <button class="ficha-nav ficha-cerrar" id="fichaCerrar" aria-label="Guardar la ficha">✕</button>
+          </div>
+          <div class="ficha-lcd" id="fichaLcd"></div>
           <!-- El teclado azul de la mitad derecha elige qué muestra la ficha -->
           <div class="dex-keys" role="tablist" aria-label="Secciones de la ficha">
             <button class="dex-key active" role="tab" id="key-datos" data-panel="datos" aria-controls="panel-datos" aria-selected="true">DATOS</button>
@@ -244,7 +266,10 @@
               <div class="data-panel hidden" id="panel-stats" role="tabpanel" aria-labelledby="key-stats">
                 <div class="section-block">
                   <div class="section-title">◆ ESTADÍSTICAS BASE</div>
-                  <div class="stats-list" id="pokeStats"></div>
+                  <div class="stats-duo">
+                    <svg class="stat-radar" id="statRadar" viewBox="0 0 200 190" role="img" aria-label="Gráfico de estadísticas"></svg>
+                    <div class="stats-list" id="pokeStats"></div>
+                  </div>
                 </div>
                 <div class="section-block">
                   <div class="section-title">◆ DEBILIDADES Y RESISTENCIAS</div>
@@ -292,6 +317,7 @@
               </div>
             </div>
           </div>
+          </div><!-- /ficha-chasis -->
         </div>
       </div>
 
@@ -348,7 +374,7 @@
           </div>
           <div class="quiz-stage">
             <div class="quiz-silhouette" id="quizSilhouette">
-              <img id="quizImg" alt=""/>
+              <img id="quizImg" crossorigin="anonymous" data-fit alt=""/>
             </div>
             <!-- Pista alternativa según el modo: grito, descripción o stats -->
             <div class="quiz-alt hidden" id="quizAlt"></div>

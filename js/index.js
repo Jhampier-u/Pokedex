@@ -246,6 +246,8 @@ const pagLast    = $("pagLast");
 const pagCurrent = $("pagCurrent");
 const pagTotal   = $("pagTotal");
 const dexEl      = $("dex");
+const mqDoble    = matchMedia("(min-width: 1600px)");   // dos pantallas de ficha
+let panelActual  = "datos";
 
 const cardWrapper = $("cardWrapper");
 const cardLoading = $("cardLoading");
@@ -651,6 +653,7 @@ function createStageItem(p, off) {
   div.addEventListener("click", () => {
     const o = parseInt(div.dataset.lastOff, 10);
     if (o !== 0) navigate(o);
+    else abrirFicha();            // solo hace algo donde la ficha es un cajón
   });
   return div;
 }
@@ -719,6 +722,18 @@ function updatePagination() {
   pagBack10.disabled = cur === 0;
   pagFwd10.disabled = cur >= len - 1;
   pagLast.disabled = cur >= len - 1;
+  $("fichaPrev").disabled = navPrev.disabled;
+  $("fichaNext").disabled = navNext.disabled;
+  const p = state.filtered[cur];
+  if (p) {
+    $("fichaNum").textContent    = `#${padId(p.id)}`;
+    $("fichaNombre").textContent = p.name.replace(/-/g, " ");
+    if ($("fichaMini").dataset.id !== String(p.id)) {
+      $("fichaMini").dataset.id = p.id;
+      $("fichaMini").src = spriteFor(p.id);
+    }
+  }
+  railRender();
 }
 
 // Toque háptico al pulsar la cruceta (solo Android; el resto lo ignora)
@@ -892,6 +907,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "Escape") pdexCloseRecent();
     return;
   }
+  if (ficha.abierta && e.key === "Escape") { cerrarFicha(); return; }
   // Estos atajos manejan el carrusel: fuera del modo Pokédex estarían pilotando
   // una vista oculta (pulsar R en el quiz movía la Pokédex y lanzaba fetches).
   if (state.mode !== "pokedex") {
@@ -1076,6 +1092,7 @@ async function loadCenterDetail() {
       });
       species = {
         genus: g ? g.genus : "Pokémon",
+        kana:  sd.names?.find(n => /^ja/i.test(n.language.name))?.name || "",
         flavors: Object.entries(byVer).map(([v, t]) => ({ version: v, text: t })),
         varieties: sd.varieties || [],
         evolutionUrl: sd.evolution_chain?.url || null,
@@ -1148,6 +1165,8 @@ function renderAll(data, species) {
   stageNum.textContent   = `#${padId(state.currentVariety && cur ? cur.id : data.id)}`;
   setStageName(data.name);
   stageGenus.textContent = species.genus || "Pokémon";
+  $("stageKana").textContent = species.kana || "";
+  $("stageKana").style.setProperty("--n", Math.max((species.kana || "").length, 5));
   renderTypeBadges(stageTypes, types);
 
   const centro = stage.querySelector(".stage-item.pos-c img");
@@ -1301,11 +1320,35 @@ function renderStats(stats) {
       </div>`;
     list.appendChild(row);
   });
+  const total = stats.reduce((a, s) => a + s.base_stat, 0);
+  list.insertAdjacentHTML("beforeend",
+    `<div class="stat-total"><span>TOTAL</span><b>${total}</b></div>`);
+  renderStatRadar(stats);
   requestAnimationFrame(() => {
     list.querySelectorAll(".stat-bar-fill").forEach(bar => {
       setTimeout(() => { bar.style.width = bar.dataset.pct + "%"; }, 80);
     });
   });
+}
+// Hexágono de stats. La escala llega a 160 y no a 255: con el máximo teórico
+// (los PS de Blissey) casi todos los Pokémon salían como un punto en el centro.
+function renderStatRadar(stats) {
+  const orden = ["hp", "attack", "defense", "speed", "special-defense", "special-attack"];
+  const texto = ["PS", "ATQ", "DEF", "VEL", "D.ESP", "A.ESP"];
+  const val = Object.fromEntries(stats.map(s => [s.stat.name, s.base_stat]));
+  const punto = (i, r) => {
+    const a = -Math.PI / 2 + i * Math.PI / 3;
+    return `${(100 + r * Math.cos(a)).toFixed(1)},${(95 + r * Math.sin(a)).toFixed(1)}`;
+  };
+  const anillo = r => orden.map((_, i) => punto(i, r)).join(" ");
+  $("statRadar").innerHTML =
+    [66, 44, 22].map(r => `<polygon class="sr-anillo" points="${anillo(r)}"/>`).join("") +
+    orden.map((_, i) => `<path class="sr-eje" d="M100,95L${punto(i, 66)}"/>`).join("") +
+    `<polygon class="sr-area" points="${orden.map((k, i) => punto(i, 66 * Math.min((val[k] || 0) / 160, 1))).join(" ")}"/>` +
+    texto.map((t, i) => {
+      const [x, y] = punto(i, 82).split(",");
+      return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle">${t}</text>`;
+    }).join("");
 }
 // ── Objetos: sprite, nombre en español y ficha ──────────
 const ITEM_SPRITE = n =>
@@ -2476,6 +2519,9 @@ function pdexRenderProgress() {
   const wrap = $("dexProgressWrap"); if (!wrap) return;
   const total = state.allPokemon.length || 1025;
   const caught = PDEX.caught.size;
+  $("fichaLcd").innerHTML = `
+    <span>CAPTURADOS <b>${caught}</b>/${total}</span><span>★ <b>${PDEX.favs.size}</b></span>
+    <i style="--pct:${(caught / total * 100).toFixed(1)}%"></i>`;
   let regHtml = "";
   if (state.regionMode === "dex" && state.dex && dexMembers[state.dex]) {
     const miembros = dexMembers[state.dex];
@@ -2573,32 +2619,227 @@ function pdexRenderCompact() {
   compact.appendChild(frag);
 }
 function pdexRefreshCompactRow(id) {
+  railMarcar(id);
   const row = $("compactList")?.querySelector(`.cl-row[data-id="${id}"]`);
   if (!row) return;
   row.querySelector(".cl-caught").classList.toggle("on", PDEX.caught.has(id));
   row.querySelector(".cl-fav").classList.toggle("on", PDEX.favs.has(id));
 }
+// ── carril del catálogo (escritorio ancho) ───────────────
+// Solo existen en el DOM las filas visibles: con 1025 botones y sus sprites,
+// cada paso del carrusel recalculaba el estilo de todos.
+const mqCarril = matchMedia("(min-width: 1240px)");
+const RAIL_H   = 58;
+const railFilas = new Map();          // índice → <button>
+let railLista = null, railActual = -1;
+
+function railMarcar(id) {
+  for (const el of railFilas.values()) {
+    if (el.dataset.id !== String(id)) continue;
+    el.classList.toggle("pillado", PDEX.caught.has(id));
+    el.classList.toggle("fav", PDEX.favs.has(id));
+  }
+}
+function railPintar() {
+  if (!mqCarril.matches || !railLista) return;
+  const caja = $("railList");
+  const ini = Math.max(0, Math.floor(caja.scrollTop / RAIL_H) - 4);
+  const fin = Math.min(railLista.length, Math.ceil((caja.scrollTop + caja.clientHeight) / RAIL_H) + 4);
+  for (const [i, el] of railFilas) if (i < ini || i >= fin) { el.remove(); railFilas.delete(i); }
+  for (let i = ini; i < fin; i++) {
+    let el = railFilas.get(i);
+    if (!el) {
+      const p = railLista[i];
+      el = document.createElement("button");
+      el.className = "rail-fila";
+      el.dataset.id = p.id;
+      el.style.top = i * RAIL_H + "px";
+      el.innerHTML = `<img crossorigin="anonymous" data-fit src="${spriteFor(p.id)}" alt=""/>
+        <span class="rail-txt"><small>${padId(p.id)}</small>${cap(p.name)}</span>
+        <span class="rail-marcas" aria-hidden="true"><i class="rm-fav">★</i><i class="rm-ball"></i></span>`;
+      el.addEventListener("click", () => navigateTo(i));
+      railFilas.set(i, el);
+      $("railPista").appendChild(el);
+      railMarcar(p.id);
+    }
+    el.classList.toggle("actual", i === state.current);
+    if (i === state.current) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
+  }
+}
+function railRender() {
+  if (!mqCarril.matches) return;
+  const caja = $("railList");
+  if (railLista !== state.filtered) {
+    railLista = state.filtered;
+    railFilas.forEach(el => el.remove());
+    railFilas.clear();
+    $("railPista").style.height = railLista.length * RAIL_H + "px";
+    railActual = -1;
+  }
+  if (railActual !== state.current && caja.clientHeight) {
+    railActual = state.current;
+    // Solo se mueve si la fila queda fuera o pegada al borde: al pulsar una fila
+    // visible, que la lista saltase bajo el cursor hacía perder el sitio.
+    const y = state.current * RAIL_H;
+    if (y < caja.scrollTop + RAIL_H || y > caja.scrollTop + caja.clientHeight - RAIL_H * 2)
+      caja.scrollTop = y - (caja.clientHeight - RAIL_H) / 2;
+  }
+  railPintar();
+}
+$("railList").addEventListener("scroll", railPintar, { passive: true });
+// Cubre también la primera vez que el aparato se hace visible (antes mide 0)
+new ResizeObserver(() => railRender()).observe($("railList"));
+
+// ── la ficha como segunda pantalla (móvil y tablet) ──────
+// Vive en el borde derecho y se saca tirando de la pestaña, como la mitad
+// plegable del aparato. Mientras se arrastra, la posición la pone el dedo (p de
+// 0 a 1); al soltar, las transiciones del CSS terminan el recorrido.
+const mqCajon = matchMedia("(max-width: 999px)");
+const ficha = { abierta: false, historial: false };
+
+function fichaPose(p) {               // p = null → manda el CSS
+  const s = (el, k, v) => { el.style[k] = p === null ? "" : v; };
+  const izq = document.querySelector(".dex-left");
+  s($("ficha"),       "transform", `translate3d(${(1 - p) * 100}%,0,0)`);
+  s($("fichaChasis"), "transform", `perspective(1300px) rotateY(${(1 - p) * 42}deg)`);
+  s($("fichaVelo"),   "opacity",   p);
+  s(izq,              "transform", `translate3d(${p * -7}%,0,0) scale(${1 - p * .06})`);
+}
+function fichaSync() {
+  const cajon = mqCajon.matches;
+  dexEl.classList.toggle("ficha-abierta", cajon && ficha.abierta);
+  // inert: cerrada no se ve, así que tampoco debe recibir foco ni lector
+  $("fichaChasis").inert = cajon && !ficha.abierta;
+  document.querySelector(".dex-left").inert = cajon && ficha.abierta;
+  $("fichaTirador").setAttribute("aria-expanded", String(ficha.abierta));
+  $("fichaTirador").setAttribute("aria-label", ficha.abierta ? "Guardar la ficha" : "Abrir la ficha");
+}
+function abrirFicha() {
+  if (!mqCajon.matches || ficha.abierta) return;
+  ficha.abierta = true;
+  haptic();
+  // Una entrada propia en el historial: el gesto o botón «atrás» del móvil
+  // guarda la ficha en vez de sacarte de la app.
+  history.replaceState({ bajoFicha: true }, "", location.href);
+  history.pushState(null, "", location.href);
+  ficha.historial = true;
+  try { localStorage.setItem("pdex_ficha_vista", "1"); } catch {}
+  document.body.classList.remove("ficha-nueva");
+  fichaSync();
+  $("fichaChasis").classList.remove("encendiendo");
+  void $("fichaChasis").offsetWidth;
+  $("fichaChasis").classList.add("encendiendo");
+}
+function cerrarFicha() {
+  if (!ficha.abierta) return;
+  ficha.abierta = false;
+  haptic();
+  stopSpeaking();
+  const conFoco = $("fichaChasis").contains(document.activeElement);
+  fichaSync();
+  if (conFoco) $("fichaTirador").focus({ preventScroll: true });
+  if (ficha.historial) history.back();
+}
+window.addEventListener("popstate", e => {
+  if (!ficha.historial) return;
+  ficha.historial = false;
+  cerrarFicha();
+  // popstate también salta al seguir un enlace #/pokemon/N: ahí no se ha vuelto
+  // atrás y la ruta nueva hay que respetarla.
+  if (!e.state?.bajoFicha) return;
+  // La entrada de debajo guarda el Pokémon que había al abrir; se actualiza al
+  // actual o «atrás» devolvería la app a uno anterior.
+  history.replaceState(null, "", currentRoute());
+});
+
+(function setupFicha() {
+  try { if (!localStorage.getItem("pdex_ficha_vista")) document.body.classList.add("ficha-nueva"); } catch {}
+  const caja = $("ficha"), tirador = $("fichaTirador");
+  let g = null, arrastrado = false;
+
+  caja.addEventListener("pointerdown", e => {
+    arrastrado = false;
+    if (!mqCajon.matches || !e.isPrimary || e.button) return;
+    const enTirador = tirador.contains(e.target);
+    // Dentro de la ficha solo el dedo: con ratón impediría seleccionar texto
+    if (!enTirador && (e.pointerType === "mouse" || e.target.closest("input, textarea, select"))) return;
+    // Lo que se desliza en horizontal por su cuenta (cadenas evolutivas largas)
+    const des = e.target.closest(".evo-chain");
+    if (des && des.scrollWidth > des.clientWidth + 1) return;
+    g = { x: e.clientX, y: e.clientY, p0: ficha.abierta ? 1 : 0, p: null, id: e.pointerId,
+          w: $("fichaChasis").offsetWidth, ux: e.clientX, ut: e.timeStamp, v: 0 };
+    // El dedo se captura solo; el ratón no, y con un tirón rápido se salía de la
+    // pestaña antes del primer pointermove. En el tirador y no en la caja: el
+    // click va a quien captura, y es él quien lo escucha.
+    if (enTirador) try { tirador.setPointerCapture(e.pointerId); } catch {}
+  });
+  caja.addEventListener("pointermove", e => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (g.p === null) {
+      if (Math.hypot(dx, dy) < 9) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.2) { g = null; return; }
+      arrastrado = true;
+      if (!tirador.contains(e.target)) try { caja.setPointerCapture(g.id); } catch {}
+      dexEl.classList.add("ficha-arrastre");
+    }
+    g.p = clamp(g.p0 - dx / g.w, 0, 1);
+    if (e.timeStamp > g.ut) g.v = (e.clientX - g.ux) / (e.timeStamp - g.ut);
+    g.ux = e.clientX; g.ut = e.timeStamp;
+    fichaPose(g.p);
+  });
+  const soltar = e => {
+    if (!g || e.pointerId !== g.id) return;
+    const { p, v } = g; g = null;
+    if (p === null) return;
+    dexEl.classList.remove("ficha-arrastre");
+    void caja.offsetWidth;                  // que la transición parta de aquí
+    // Un gesto rápido decide por su dirección; uno lento, por dónde se suelta
+    const abrir = Math.abs(v) > .45 ? v < 0 : p > .5;
+    if (abrir) abrirFicha(); else cerrarFicha();
+    fichaPose(null);
+  };
+  caja.addEventListener("pointerup", soltar);
+  caja.addEventListener("pointercancel", soltar);
+  // Tras arrastrar llega un click: sin esto, soltar sobre un botón lo pulsaría
+  caja.addEventListener("click", e => {
+    if (!arrastrado) return;
+    arrastrado = false;
+    e.stopPropagation(); e.preventDefault();
+  }, true);
+
+  tirador.addEventListener("click", () => ficha.abierta ? cerrarFicha() : abrirFicha());
+  $("fichaVelo").addEventListener("click", cerrarFicha);
+  $("fichaCerrar").addEventListener("click", cerrarFicha);
+  $("fichaPrev").addEventListener("click", () => { haptic(); navigate(-1); });
+  $("fichaNext").addEventListener("click", () => { haptic(); navigate(+1); });
+  mqCajon.addEventListener("change", () => { if (!mqCajon.matches) cerrarFicha(); fichaSync(); });
+  mqDoble.addEventListener("change", () => showPanel(panelActual));
+  fichaSync();
+  showPanel(panelActual);
+})();
+
 // ── teclado azul: secciones de la ficha ──────────────────
 // La sección elegida se conserva al cambiar de Pokémon: así se pueden comparar
 // las stats de varios sin volver a buscarlas en cada uno.
+//
+// En monitores anchos hay sitio para dos pantallas: DATOS queda fija a la
+// izquierda y las teclas mandan solo sobre la derecha.
 function showPanel(name, conScroll = false) {
+  panelActual = name;
+  const doble = mqDoble.matches;
+  if (doble && name === "datos") name = "stats";
   document.querySelectorAll(".dex-key").forEach(k => {
     const on = k.dataset.panel === name;
     k.classList.toggle("active", on);
     k.setAttribute("aria-selected", String(on));
   });
   document.querySelectorAll(".data-panel").forEach(p =>
-    p.classList.toggle("hidden", p.id !== "panel-" + name));
+    p.classList.toggle("hidden", p.id !== "panel-" + name && !(doble && p.id === "panel-datos")));
   if (!conScroll) return;
-  const card = $("pokedexCard");
-  card.scrollTop = 0;                               // escritorio: scroll interno
-  const teclas = document.querySelector(".dex-keys");
-  const tope   = document.querySelector(".dex-header").offsetHeight;
-  // En móvil el teclado queda pegado arriba; si ya se había pasado de largo,
-  // la sección nueva empezaría a medias.
-  if (cardWrapper.getBoundingClientRect().top < tope + teclas.offsetHeight) {
-    window.scrollTo({ top: scrollY + cardWrapper.getBoundingClientRect().top - tope - teclas.offsetHeight - 8 });
-  }
+  // La sección nueva empieza arriba, se desplace la ficha entera o su columna
+  $("pokedexCard").scrollTop = 0;
+  $("panel-" + name).scrollTop = 0;
 }
 
 // ── voz de la Pokédex ────────────────────────────────────
@@ -3042,7 +3283,11 @@ async function applyRoute(hash) {
     if (ROUTE_MODES[head]) await switchMode(ROUTE_MODES[head]);
   } finally { applyingRoute = false; }
 }
-window.addEventListener("hashchange", () => applyRoute(location.hash));
+window.addEventListener("hashchange", () => {
+  // Al guardar la ficha el historial retrocede y el hash puede cambiar sin que
+  // haya nada que cargar; recargar cerraría la forma alternativa abierta.
+  if (location.hash !== currentRoute()) applyRoute(location.hash);
+});
 
 function toast(msg) {
   let el = $("toast");
@@ -4339,6 +4584,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 const TOOL_INITED = {};
 
 async function switchMode(mode) {
+  cerrarFicha();
   state.mode = mode;
   document.querySelectorAll(".mode-tab").forEach(t => {
     const on = t.dataset.mode === mode;

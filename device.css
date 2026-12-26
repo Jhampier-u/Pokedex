@@ -236,7 +236,8 @@ img[data-fit] { pointer-events: none; }
   position: relative; overflow: hidden;
   border-radius: 6px; border: 3px solid var(--ink);
   background: var(--lcd);
-  container-type: inline-size;
+  container-type: size;           /* cqw y cqh: todo se mide contra la pantalla */
+  display: flex; flex-direction: column;
   touch-action: pan-y;            /* el gesto vertical sigue moviendo la página */
   user-select: none; -webkit-user-select: none;
 }
@@ -245,6 +246,31 @@ img[data-fit] { pointer-events: none; }
   background:
     radial-gradient(ellipse 75% 60% at 50% 58%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), .5), transparent 72%),
     linear-gradient(180deg, transparent 62%, rgba(var(--accent-r), var(--accent-g), var(--accent-b), .16) 62%);
+}
+/* Diana de escáner detrás del Pokémon: gira despacio (solo transform) */
+.stage-radar {
+  position: absolute; left: 50%; top: 45%; width: min(88cqw, 62cqh, 640px); aspect-ratio: 1;
+  translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  border: 2px dashed rgba(var(--accent-r), var(--accent-g), var(--accent-b), .38);
+  animation: radarGira 70s linear infinite;
+}
+.stage-radar::before {
+  content: ""; position: absolute; inset: 9%; border-radius: 50%;
+  border: 1px solid rgba(var(--accent-r), var(--accent-g), var(--accent-b), .3);
+}
+.stage-radar::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(var(--accent-r), var(--accent-g), var(--accent-b), .2), transparent 80deg);
+}
+@keyframes radarGira { to { transform: rotate(360deg); } }
+/* Nombre japonés de fondo, en vertical como en el lomo de las cajas */
+.stage-kana {
+  position: absolute; z-index: 1; left: 12px; top: 42px; pointer-events: none;
+  writing-mode: vertical-rl; white-space: nowrap; line-height: 1;
+  font-family: "Hiragino Kaku Gothic StdN", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, sans-serif;
+  font-weight: 800; letter-spacing: .04em;
+  font-size: min(17cqw, calc(66cqh / var(--n, 5)), 104px);
+  color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), .24);
 }
 /* Líneas de barrido y reflejo del cristal, por encima de todo */
 .stage-section::after {
@@ -263,11 +289,11 @@ img[data-fit] { pointer-events: none; }
 
 .stage {
   position: relative; z-index: 5;
-  height: clamp(168px, 27dvh, 250px);
+  flex: 1; min-height: 0;
 }
 .stage-item {
-  --sz: min(clamp(150px, 24dvh, 226px), 62cqw);
-  position: absolute; left: 50%; bottom: 12px;
+  --sz: min(66cqw, 60cqh, 100cqh - 142px);   /* lo que dejan el rótulo y los tipos */
+  position: absolute; left: 50%; bottom: 14px;
   width: var(--sz); height: var(--sz); margin-left: calc(var(--sz) / -2);
   cursor: pointer; transform-origin: 50% 100%;
   transition: transform .42s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
@@ -303,6 +329,16 @@ img[data-fit] { pointer-events: none; }
 }
 .stage-info-types { display: flex; gap: 7px; justify-content: center; margin-top: 18px; min-height: 26px; }
 .stage-info-types .type-badge { padding: 4px 15px; }
+
+/* Pantalla baja (móvil pequeño o tumbado): el rótulo se encoge para que el
+   Pokémon no se corte por arriba */
+@container (max-height: 270px) {
+  .stage-item { --sz: min(66cqw, 100cqh - 92px); bottom: 8px; }
+  .stage-info { padding: 2px 8px 8px; }
+  .stage-info-name { font-size: min(25px, calc(118cqw / var(--len, 8))); }
+  .stage-info-types { margin-top: 7px; min-height: 20px; }
+  .stage-info-types .type-badge { padding: 2px 12px; font-size: 12px; }
+}
 
 /* ── Mandos ───────────────────────────────────────────── */
 .controls {
@@ -371,10 +407,9 @@ img[data-fit] { pointer-events: none; }
 
 /* ── Teclado azul y pantalla de datos ─────────────────── */
 .dex-keys {
-  position: sticky; z-index: 60;
-  top: calc(var(--header-h) + var(--safe-t) - 13px);
+  flex-shrink: 0;
   display: grid; grid-template-columns: .85fr .85fr 1fr 1.2fr 1fr;
-  gap: 2px; padding: 3px; margin: 0 -4px;
+  gap: 2px; padding: 3px;
   background: var(--ink); border-radius: 9px;
 }
 .dex-key {
@@ -398,7 +433,7 @@ img[data-fit] { pointer-events: none; }
 .card-loading i { display: block; width: 35%; height: 100%; background: var(--key); animation: scan 1s ease-in-out infinite; }
 @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 .data-panel { display: flex; flex-direction: column; gap: 24px; padding: 16px 14px 22px; animation: panelIn .22s ease-out; }
-.data-panel > * { min-width: 0; }
+.data-panel > * { min-width: 0; flex-shrink: 0; }
 @keyframes panelIn { from { opacity: 0; transform: translateY(6px); } }
 
 /* El ancho del recuadro lo manda su columna, nunca el alto de la fila. Estirado
@@ -419,6 +454,21 @@ img[data-fit] { pointer-events: none; }
 .profile-meta dt { font-size: 14px; color: #A5AFAC; }
 .profile-meta dd { font-size: 18px; color: var(--yellow); }
 
+.stats-duo { container-type: inline-size; }
+@container (min-width: 560px) {
+  .stats-duo > .stat-radar { float: left; margin: 0 26px 0 0; }
+  .stats-duo > .stats-list { overflow: hidden; }
+}
+.stat-radar { display: block; width: min(100%, 250px); margin: 0 auto 14px; }
+.sr-anillo { fill: none; stroke: #343C3F; }
+.sr-anillo:first-child { fill: #0C0F10; }
+.sr-eje { stroke: #262D2F; }
+.sr-area { fill: rgba(var(--accent-r), var(--accent-g), var(--accent-b), .42); stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; transform-origin: 100px 95px; animation: srCrece .5s cubic-bezier(.22, 1, .36, 1); }
+@keyframes srCrece { from { transform: scale(0); } }
+.stat-radar text { font-family: nintendo-DS; font-size: 12px; fill: #A5AFAC; }
+.stat-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px solid #2C3335; font-size: 15px; color: #A5AFAC; }
+.stat-total b { font-size: 22px; font-weight: 400; color: var(--yellow); }
+
 .section-title { font-size: 15px; letter-spacing: 1.5px; }
 .section-hint { color: #98A29F; letter-spacing: 0; }
 .speak-btn {
@@ -432,6 +482,129 @@ img[data-fit] { pointer-events: none; }
 .version-sel { letter-spacing: 0; font-size: 14px; padding: 7px 10px; }
 .poke-description { border-left-width: 0; border-radius: 6px; padding: 14px 16px; min-height: 0; letter-spacing: .3px; line-height: 1.55; font-size: 18px; }
 .poke-description::before { content: none; }
+
+/* Piezas de la ficha que solo salen en un tipo de pantalla */
+.ficha-tirador, .ficha-cab, .ficha-velo, .ficha-lcd, .dex-rail { display: none; }
+.ficha-chasis { display: flex; flex-direction: column; min-height: 0; }
+
+/* ════════════════════════════════════════════════════════
+   LA FICHA COMO SEGUNDA PANTALLA (móvil y tablet)
+   La mitad derecha del aparato espera plegada en el borde. La caja (.dex-right)
+   se desliza; el chasis de dentro gira sobre su bisagra. Van separados para que
+   el tirador, que asoma siempre, no se deforme con el giro.
+   ════════════════════════════════════════════════════════ */
+@media (max-width: 999px) {
+  /* El aparato ocupa la ventana justa: sin la ficha debajo ya no hay scroll.
+     Es height y no min-height a propósito: con min-height el alto de la
+     pantalla no es «definido», cqh vale 0 y el Pokémon desaparece. */
+  #modePokedex:not(.hidden) {
+    display: flex; flex-direction: column;
+    height: calc(100dvh - var(--header-h) - var(--safe-t) - var(--nav-h) - var(--safe-b));
+  }
+  #modePokedex:has(.dex.hidden) { height: auto; }
+  #modePokedex .dex:not(.hidden) { flex: 1 0 0; min-height: 396px; display: flex; flex-direction: column; }
+  .filter-bar { flex-shrink: 0; }
+  .dex-left { flex: 1; min-height: 0; display: flex; flex-direction: column; transform-origin: 0 50%; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+  .bezel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .stage-section { flex: 1; min-height: 0; }
+  body:has(#modePokedex:not(.hidden) .dex:not(.hidden)) .site-footer { display: none; }
+
+  .dex-right {
+    --bisagra: 16px;
+    position: fixed; z-index: 110;
+    top: 0; right: 0; bottom: calc(var(--nav-h) + var(--safe-b));
+    width: min(calc(100vw - 30px), 580px);
+    transform: translate3d(100%, 0, 0);
+    transition: transform .5s cubic-bezier(.22, 1, .36, 1);
+  }
+  .ficha-abierta .dex-right { transform: none; }
+  .ficha-abierta .dex-left  { transform: translate3d(-7%, 0, 0) scale(.94); }
+
+  .ficha-velo {
+    display: block; position: fixed; inset: 0 0 calc(var(--nav-h) + var(--safe-b)); z-index: 105;
+    background: rgba(20, 0, 3, .66); opacity: 0; pointer-events: none;
+    touch-action: none; transition: opacity .4s;
+  }
+  .ficha-abierta .ficha-velo { opacity: 1; pointer-events: auto; }
+
+  .ficha-chasis {
+    position: absolute; inset: 0;
+    padding: calc(var(--safe-t) + 8px) calc(10px + var(--safe-r)) 10px calc(var(--bisagra) + 8px);
+    background: linear-gradient(165deg, var(--shell-hi), var(--shell) 30%, var(--shell-lo));
+    box-shadow: -10px 0 34px rgba(0,0,0,.5);
+    transform-origin: 0 50%;
+    transform: perspective(1300px) rotateY(42deg);
+    visibility: hidden;
+    transition: transform .5s cubic-bezier(.22, 1, .36, 1), visibility 0s .5s;
+  }
+  .ficha-abierta .ficha-chasis, .ficha-arrastre .ficha-chasis { visibility: visible; transition-delay: 0s; }
+  .ficha-abierta .ficha-chasis { transform: perspective(1300px); }
+  .ficha-chasis, .ficha-chasis * { touch-action: pan-y; }
+  .ficha-chasis .evo-chain { touch-action: auto; }
+  /* Bisagra */
+  .ficha-chasis::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--bisagra);
+    background:
+      repeating-linear-gradient(180deg, transparent 0 88px, var(--seam) 88px 92px),
+      linear-gradient(90deg, var(--seam), var(--shell-lo) 20%, var(--shell-hi) 50%, var(--shell-lo) 80%, var(--seam));
+  }
+  /* Con el dedo encima, nada de transiciones: iría siempre por detrás */
+  .ficha-arrastre .dex-right, .ficha-arrastre .dex-left,
+  .ficha-arrastre .ficha-chasis, .ficha-arrastre .ficha-velo { transition: none; }
+
+  /* Pestaña: asoma por el margen y el bisel, sin tapar la pantalla */
+  .ficha-tirador {
+    position: absolute; left: -25px; top: 42%; translate: 0 -50%;
+    width: 26px; height: 128px; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+    font-family: nintendo-DS; font-size: 14px; letter-spacing: 1px; color: #06263A;
+    background: linear-gradient(90deg, #7ED0F9, var(--key) 60%, var(--key-lo));
+    border: 3px solid var(--ink); border-right: 0; border-radius: 12px 0 0 12px;
+    box-shadow: -3px 3px 8px rgba(0,0,0,.4);
+    cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .ficha-tirador::before { content: ""; position: absolute; inset: -14px -4px -14px -12px; }  /* zona de toque */
+  .ficha-tirador span { writing-mode: vertical-rl; }
+  .tirador-flecha { border: 6px solid transparent; border-right: 8px solid currentColor; border-left: 0; transition: rotate .4s .1s; }
+  .ficha-abierta .tirador-flecha { rotate: 180deg; }
+  /* Hasta que se abre por primera vez, la pestaña se insinúa */
+  .ficha-nueva .dex:not(.ficha-arrastre) .ficha-tirador { animation: tiradorPide 2.8s 2.5s ease-in-out infinite; }
+  @keyframes tiradorPide { 0%, 70%, 100% { transform: none; } 78% { transform: translateX(-9px); } 85% { transform: none; } 91% { transform: translateX(-5px); } }
+
+  .ficha-cab { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; flex-shrink: 0; }
+  .ficha-mini {
+    width: 46px; height: 46px; flex-shrink: 0; padding: 5px; border-radius: 50%; overflow: hidden;
+    border: 3px solid #F4F7F8; box-shadow: 0 2px 0 var(--seam);
+    background: radial-gradient(circle at 40% 30%, #17506F, #061B28);
+  }
+  .ficha-mini img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+  .ficha-quien { flex: 1; min-width: 0; line-height: 1.15; }
+  .ficha-quien span { display: block; font-size: 13px; color: #FFE0A8; }
+  .ficha-quien b { display: block; font-weight: 400; font-size: 19px; color: #fff; text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ficha-nav {
+    width: 40px; height: 40px; flex-shrink: 0; border-radius: 9px;
+    font-family: nintendo-DS; font-size: 13px; color: #E8E4D8;
+    background: linear-gradient(180deg, #34393C, #202426); border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--seam); cursor: pointer;
+  }
+  .ficha-nav:active { transform: translateY(3px); box-shadow: none; }
+  .ficha-nav:disabled { opacity: .45; }
+  .ficha-cerrar { border-radius: 50%; font-size: 17px; margin-left: 3px; color: #2B1500; background: linear-gradient(180deg, #FFE45C, #F2C200); }
+
+  .ficha-chasis .card-wrapper { flex: 1; min-height: 0; }
+  .ficha-chasis .pokedex-card { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #4A5356 transparent; }
+  .locations-list { max-height: none; }
+
+  /* Al desplegarse: las teclas suben una a una y la pantalla se enciende */
+  .encendiendo .pokedex-card { animation: crtOn .55s .2s ease-out backwards; }
+  .encendiendo .dex-key { animation: teclaSube .34s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .encendiendo .dex-key:nth-child(1) { animation-delay: .16s; }
+  .encendiendo .dex-key:nth-child(2) { animation-delay: .21s; }
+  .encendiendo .dex-key:nth-child(3) { animation-delay: .26s; }
+  .encendiendo .dex-key:nth-child(4) { animation-delay: .31s; }
+  .encendiendo .dex-key:nth-child(5) { animation-delay: .36s; }
+  @keyframes teclaSube { from { opacity: 0; transform: translateY(14px); } }
+}
 
 /* ── Los demás modos: una pantalla dentro del chasis ──── */
 .mode-view:not(#modePokedex) { padding: 12px 10px 14px; }
@@ -647,8 +820,6 @@ img[data-fit] { pointer-events: none; }
   .dpad { grid-template: repeat(3, 48px) / repeat(3, 48px); }
   .stage-tool { height: 48px; }
   .st-icon { font-size: 13px; } .st-label { font-size: 13px; }
-  .stage { height: clamp(220px, 32dvh, 380px); }
-  .stage-item { --sz: min(clamp(200px, 29dvh, 340px), 52cqw); }
   .stage-info-name { font-size: min(44px, calc(118cqw / var(--len, 8))); }
   .quiz-card, .duel-wrap, .team-wrap, .rou-wrap, .nuz-wrap { padding: 28px 26px; }
   .mode-view:not(#modePokedex) { padding: 22px 24px; }
@@ -666,12 +837,12 @@ img[data-fit] { pointer-events: none; }
 @media (max-width: 999px) and (max-height: 500px) and (orientation: landscape) {
   :root { --nav-h: 44px; }
   .dex-header { position: relative; }
-  .dex-keys { top: 0; }
   .mode-tab span { display: none; }
-  .dex-left { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: center; }
-  .stage { height: 38dvh; }
-  .stage-item { --sz: 35dvh; }
-  .stage-info-name { font-size: min(30px, calc(118cqw / var(--len, 8))); }
+  .dex-left { display: grid; grid-template: minmax(0, 1fr) / 1.15fr 1fr; gap: 14px; align-items: center; }
+  .bezel { align-self: stretch; margin-bottom: 8px; }
+  .filter-count { display: none; }
+  #modePokedex .dex:not(.hidden) { min-height: 285px; }
+  .stage-info-name { font-size: min(25px, calc(118cqw / var(--len, 8))); }
 }
 @media (min-width: 1000px) {
   :root { --header-h: 78px; --nav-h: 0px; }
@@ -698,33 +869,118 @@ img[data-fit] { pointer-events: none; }
   .mode-tab.active::before { content: none; }
   .header-actions { margin-left: 6px; }
 
-  .filter-bar { padding: 6px 24px 0; max-width: 1480px; margin: 0 auto; }
+  /* El fondo se oscurece para que las piezas del aparato se despeguen de él */
+  body {
+    background:
+      radial-gradient(circle at 50% 118%, transparent 0 25vw, rgba(255,255,255,.045) 25vw 27vw, transparent 27vw 54vw, rgba(255,255,255,.035) 54vw 57vw, transparent 57vw),
+      linear-gradient(180deg, #A5161F, #6E0A11) fixed;
+  }
+  .filter-bar { padding: 8px 24px 0; max-width: 2200px; margin: 0 auto; }
   .dex {
-    display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1.12fr);
-    height: calc(100dvh - var(--header-h) - 62px); min-height: 590px; max-height: 960px;
-    padding: 14px 24px 18px; max-width: 1480px; margin: 0 auto;
+    display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1.12fr);
+    height: calc(100dvh - var(--header-h) - 114px); min-height: 600px; max-height: 1240px;
+    padding: 12px 24px 6px; max-width: 2200px; margin: 0 auto;
   }
   .dex-half { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  /* Cada pieza es una carcasa moldeada: canto claro arriba, sombra abajo */
+  .dex-half, .dex-rail {
+    padding: 14px; border-radius: 20px;
+    background: linear-gradient(160deg, #DB3741, var(--shell) 38%, #A91722);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.28), inset 0 -4px 0 rgba(70,0,6,.45), 0 0 0 3px var(--seam), 0 14px 30px rgba(40,0,4,.45);
+  }
+  .dex-left  { border-radius: 20px 8px 8px 20px; }
+  .dex-right { border-radius: 8px 20px 20px 8px; }
+  .ficha-chasis { flex: 1; }
   .dex-hinge {
-    display: block; margin: -4px 9px;
+    display: block; margin: 18px 3px;
     background: linear-gradient(90deg, var(--seam), var(--shell-lo) 25%, var(--shell-hi) 50%, var(--shell-lo) 75%, var(--seam));
     -webkit-mask: linear-gradient(#000 0 34%, transparent 34% 35%, #000 35% 65%, transparent 65% 66%, #000 66%);
             mask: linear-gradient(#000 0 34%, transparent 34% 35%, #000 35% 65%, transparent 65% 66%, #000 66%);
   }
   .bezel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 20px; }
-  .stage-section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  /* Aquí el alto lo manda la ventana, así que el sprite se mide contra la
-     propia pantalla (cqh) y no contra el viewport */
-  .stage { flex: 1; min-height: 0; height: auto; container-type: size; }
-  .stage-item { --sz: min(88cqh, 56cqw); bottom: 7cqh; }
-  .controls { padding: 18px 6px 4px; }
-  .dex-keys { position: static; margin: 0; }
+  .stage-section { flex: 1; min-height: 0; }
+  .stage-item { --sz: min(62cqh, 70cqw, 100cqh - 158px); bottom: 4cqh; }
+  .stage-hud { padding: 14px 18px 0; font-size: 16px; }
+  .stage-info-num { font-size: 22px; }
+  .stage-info { padding-bottom: 20px; }
+  .stage-kana { left: 18px; top: 54px; }
+  .controls { padding: 16px 4px 2px; }
   .card-wrapper { flex: 1; min-height: 0; margin-top: 10px; }
   .pokedex-card { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #4A5356 transparent; }
   .locations-list { max-height: none; }
+  /* Una cadena de tres etapas tiene que caber en la columna sin barras */
+  .evo-chain { padding: 14px 6px; gap: 6px; justify-content: center; border-left-width: 0; border-radius: 6px; min-height: 0; overflow-y: hidden; }
+  .evo-node, .evo-branch { gap: 6px; }
+  .evo-poke { min-width: 84px; padding: 8px; border-width: 2px; }
+  .evo-poke img { width: 66px; height: 66px; }
+  .evo-arrow { min-width: 46px; font-size: 20px; }
   .kbd-hint { display: flex; color: rgba(255,240,230,.8); font-size: 13px; letter-spacing: 0; padding: 4px 16px 0; }
-  .site-footer { padding: 14px; margin-top: 0; }
+  .site-footer { padding: 10px 14px 14px; margin-top: 0; }
   .toast { bottom: 26px; }
+}
+/* Con sitio de sobra: carril con el catálogo a la izquierda */
+@media (min-width: 1240px) {
+  .dex { grid-template-columns: 218px minmax(0, 1fr) 26px minmax(0, 1.12fr); }
+  .dex-rail { display: flex; flex-direction: column; min-height: 0; margin-right: 14px; padding: 12px 10px; }
+  .dex-left { border-radius: 8px; }
+  .rail-head { display: flex; align-items: center; gap: 9px; padding: 0 5px 10px; font-size: 14px; letter-spacing: 1.5px; color: #FFE9DC; }
+  .rail-list {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--lcd); border: 3px solid var(--ink); border-radius: 10px;
+    scrollbar-width: thin; scrollbar-color: #4A5356 transparent;
+  }
+  .rail-pista { position: relative; }
+  .rail-fila {
+    position: absolute; left: 0; right: 0; height: 58px; padding: 0 9px 0 7px;
+    display: flex; align-items: center; gap: 9px; text-align: left; overflow: hidden;
+    font-family: nintendo-DS; color: #C6D2CD; background: none;
+    border: 0; border-bottom: 1px solid #1D2726; cursor: pointer; transition: background .12s;
+  }
+  .rail-fila img { width: 42px; height: 42px; flex-shrink: 0; object-fit: contain; image-rendering: pixelated; }
+  .rail-txt { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rail-txt small { display: block; font-size: 12px; color: #84958F; }
+  .rail-fila:hover { background: #1B2624; }
+  .rail-fila.actual { background: var(--yellow); color: #2B1500; }
+  .rail-fila.actual small { color: #6B4A00; }
+  .rail-fila:focus-visible { outline-offset: -3px; }
+  .rail-marcas { display: grid; gap: 4px; justify-items: center; }
+  .rail-marcas i { display: none; font-style: normal; }
+  .rail-fila.fav .rm-fav { display: block; font-size: 13px; line-height: 1; color: var(--yellow); }
+  .rail-fila.actual .rm-fav { color: #7A4B00; }
+  .rail-fila.pillado .rm-ball {
+    display: block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #0A0D0D;
+    background: radial-gradient(circle, #fff 0 1.8px, #0A0D0D 2px 3px, transparent 3.2px), linear-gradient(#E8323C 0 43%, #0A0D0D 43% 57%, #F2F5F6 57%);
+  }
+}
+/* Monitor ancho: DATOS fija y, al lado, la sección que digan las teclas */
+@media (min-width: 1600px) {
+  .dex { grid-template-columns: 240px minmax(0, 1fr) 26px minmax(0, 1.72fr); }
+  .ficha-chasis { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; }
+  .ficha-lcd {
+    display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 5px 12px; padding: 0 13px;
+    color: #16290A; background: #A9CF6B; font-size: 14px;
+    border: 3px solid var(--ink); border-radius: 9px; box-shadow: inset 0 3px 5px rgba(20,45,5,.45);
+  }
+  .ficha-lcd b { font-weight: 400; font-size: 17px; }
+  .ficha-lcd i { grid-column: 1 / -1; height: 6px; background: linear-gradient(#16290A, #16290A) 0 / var(--pct) 100% no-repeat rgba(22,41,10,.22); }
+  .dex-keys { grid-template-columns: repeat(4, 1fr); }
+  #key-datos { display: none; }
+  .card-wrapper { grid-column: 1 / -1; margin: 0; }
+  .pokedex-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; overflow: visible; background: none; border: 0; }
+  .data-panel {
+    min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #4A5356 transparent;
+    background: #131617; border: 3px solid var(--ink); border-radius: 10px;
+  }
+  .profile { grid-template-columns: 168px minmax(0, 1fr); gap: 18px; }
+  /* Celdas de debilidad en una línea: caben sin desplazar la columna */
+  .weaknesses-grid { padding: 10px; gap: 8px; }
+  .weak-cell { flex-direction: row; justify-content: space-between; padding: 6px 10px; }
+  .weak-mult { margin: 0; font-size: 18px; }
+  .evo-chain, .evo-node, .evo-branch { gap: 4px; }
+  .evo-poke { min-width: 78px; }
+  .evo-arrow { min-width: 40px; }
+  #panel-stats { gap: 16px; padding: 16px 20px; }
+  #panel-stats .stat-radar { width: min(100%, 230px); margin-bottom: 8px; }
 }
 @media (min-width: 1000px) and (max-width: 1180px) {
   .mode-tab { padding: 0 9px; }
