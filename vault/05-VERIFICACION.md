@@ -207,6 +207,12 @@ El modo se llama `pokedex`. Con un nombre inventado se ocultan todos y una
 auditoría de desbordamiento da «ok» sin medir nada: comprueba también que el
 panel tenga altura.
 
+### El service worker de la web publicada no se registra en el panel
+
+En `github.io`, el panel del navegador de pruebas da «An unknown error occurred
+when fetching the script». En Chrome se registra y se activa bien (comprobado
+el 2026-12-26, y ofrece instalar la app). En localhost sí funciona en el panel.
+
 ## Valores buenos para contrastar
 
 | Comprobación | Valor correcto |
