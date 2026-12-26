@@ -19,25 +19,27 @@ capa de IndexedDB.
 
 ## GraphQL
 
-`https://beta.pokeapi.co/graphql/v1beta` — tres consultas, cacheadas en IndexedDB:
+`https://graphql.pokeapi.co/v1beta2` — cacheadas en IndexedDB. El host anterior
+(`beta.pokeapi.co/graphql/v1beta`) está caído. **Las tablas perdieron el prefijo
+`pokemon_v2_`**. Ejemplos:
 
 ```graphql
 # stats:all:v1 — los 1025 con sus 6 stats, ~505 ms
-pokemon_v2_pokemon(where:{id:{_lte:1025}}, order_by:{id:asc}, limit:2000) {
-  id pokemon_v2_pokemonstats { base_stat pokemon_v2_stat { name } }
+pokemon(where:{id:{_lte:1025}}, order_by:{id:asc}, limit:2000) {
+  id pokemonstats { base_stat stat { name } }
 }
 
 # species:flags:v1 — legendarios y singulares (94 en total)
-pokemon_v2_pokemonspecies(where:{id:{_lte:1025}}, order_by:{id:asc}, limit:2000) {
+pokemonspecies(where:{id:{_lte:1025}}, order_by:{id:asc}, limit:2000) {
   id is_legendary is_mythical
 }
 
-# natures:v1 — las 25, con nombre en español (language_id 7)
-pokemon_v2_nature(order_by:{id:asc}) {
+# natures:v2 — las 25, con nombre en español (language_id 7)
+nature(order_by:{id:asc}) {
   name
-  pokemonV2StatByIncreasedStatId { name }   # sube
-  pokemon_v2_stat { name }                  # baja
-  pokemon_v2_naturenames(where:{language_id:{_eq:7}}) { name }
+  StatByIncreasedStatId { name }   # sube
+  stat { name }                    # baja
+  naturenames(where:{language_id:{_eq:7}}) { name }
 }
 ```
 

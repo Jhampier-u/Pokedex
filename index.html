@@ -2,100 +2,98 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- viewport-fit=cover: en la app instalada el chasis llega hasta los bordes
+       y son las variables safe-area las que apartan los controles del notch -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Pokédex</title>
+  <link rel="preload" href="fonts/Nintendo-DS-BIOS.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/Pokemon Solid.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+  <link rel="preconnect" href="https://pokeapi.co" crossorigin>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="device.css" />
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#E3350D">
-  <meta name="description" content="Pokédex Nacional con carrusel, simulador de batalla, constructor de equipo y Pokédex personal.">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="theme-color" content="#C4202A">
+  <meta name="description" content="Pokédex Nacional con simulador de batalla, constructor de equipo y Pokédex personal.">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Pokédex">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 
-  <!-- ═══ OPENING ANIMATION ═══ -->
-  <div class="intro-overlay" id="introOverlay">
-    <div class="intro-top">
-      <div class="intro-lights">
-        <div class="light light-big"></div>
-        <div class="intro-lights-sm">
-          <div class="light light-sm light-red"></div>
-          <div class="light light-sm light-yellow"></div>
-          <div class="light light-sm light-green"></div>
-        </div>
+  <!-- Iconos propios: los emoji cambian de dibujo (y de ancho) en cada sistema -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-dex" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="8.5" cy="7" r="2"/><path d="M13 7h4M7.5 12h9v5.500h-9z"/></symbol>
+      <symbol id="i-quiz" viewBox="0 0 24 24"><path d="M7.5 8.500a4.5 4.5 0 1 1 6.5 4c-1.4.8-2 1.5-2 3"/><path d="M12 19.500v.2"/></symbol>
+      <symbol id="i-duel" viewBox="0 0 24 24"><path d="M4 4l11 11M20 4L9 15M4 4v3M4 4h3M20 4v3M20 4h-3M12.5 17.500l5-5M11.5 17.500l-5-5M16 16l4 4M8 16l-4 4"/></symbol>
+      <symbol id="i-team" viewBox="0 0 24 24"><path d="M12 3l7.5 2.500V11c0 5-3.2 8.3-7.5 10-4.3-1.7-7.5-5-7.5-10V5.500z"/><path d="M12 3v18M4.7 11.500h14.6"/></symbol>
+      <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.500v.1M15.5 8.500v.1M12 12v.1M8.5 15.500v.1M15.5 15.500v.1"/></symbol>
+      <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-8 8c0 2.7 1.2 4.6 3 5.800V20h10v-3.200c1.8-1.2 3-3.1 3-5.800a8 8 0 0 0-8-8z"/><path d="M8.8 11.500v.6M15.2 11.500v.6M10.5 20v-2.500M13.5 20v-2.5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+      <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11.500l3 3 3-3"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM15.5 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.500h5"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.500l11 7.5-11 7.500z"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.200L12 17l-5.6 3 1.2-6.200L3 9.500l6.3-.8z"/></symbol>
+      <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12H9M15 12h5.5"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.700L12 17"/></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6.500h2M9 6.500h11M4 12h2M9 12h11M4 17.500h2M9 17.500h11"/></symbol>
+      <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4zM8 10.500h8"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ═══ ARRANQUE ═══
+       Tapa cerrada de la Pokédex. Se enciende la lente, el visor informa del
+       progreso REAL de carga y la tapa se abre por la bisagra izquierda.
+       Si el JS no llegase a ejecutarse, el CSS la retira solo (ver device.css). -->
+  <div class="boot" id="boot" data-fase="apagado" role="status" aria-label="Iniciando la Pokédex">
+    <div class="boot-cover">
+      <div class="boot-hinge"></div>
+      <div class="boot-top">
+        <div class="lens lens-xl"><i></i></div>
+        <div class="leds"><i class="led led-red"></i><i class="led led-yellow"></i><i class="led led-green"></i></div>
       </div>
-      <div class="intro-center">
-        <div class="intro-title">POKÉDEX</div>
-        <div class="intro-subtitle">NATIONAL DEX</div>
-        <div class="intro-bar"></div>
+      <svg class="boot-seam" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 17H42L58 3H100" vector-effect="non-scaling-stroke"/></svg>
+      <div class="boot-brand">POKÉDEX</div>
+      <div class="boot-lcd">
+        <p id="bootLine">ENCENDIENDO</p>
+        <div class="boot-bar"><i id="bootBar"></i></div>
       </div>
-      <div class="intro-camera"></div>
-    </div>
-    <div class="intro-bottom">
-      <div class="intro-dpad">
-        <div class="dpad-arm dpad-h"></div>
-        <div class="dpad-arm dpad-v"></div>
-        <div class="dpad-cross"></div>
-      </div>
-      <div class="intro-buttons">
-        <div class="intro-btn-pair">
-          <div class="ibtn ibtn-a">A</div>
-          <div class="ibtn ibtn-b">B</div>
-        </div>
-        <div class="intro-speaker">
-          <div class="sp-dot"></div><div class="sp-dot"></div><div class="sp-dot"></div>
-          <div class="sp-dot"></div><div class="sp-dot"></div><div class="sp-dot"></div>
-        </div>
-      </div>
-      <div class="intro-yellow-btn"></div>
+      <div class="boot-latch"></div>
     </div>
   </div>
 
   <!-- ═══ MAIN APP ═══ -->
   <div class="app-root">
 
-    <!-- HEADER -->
-    <header class="pokedex-header">
-      <div class="header-hw">
-        <div class="hw-lights">
-          <div class="light light-big" id="bigLight"></div>
-          <div class="hw-lights-sm">
-            <div class="light light-sm light-red"></div>
-            <div class="light light-sm light-yellow"></div>
-            <div class="light light-sm light-green"></div>
-          </div>
-        </div>
-        <div class="hw-ridges">
-          <div class="ridge"></div>
-          <div class="ridge"></div>
-          <div class="ridge"></div>
-        </div>
-      </div>
-      <div class="header-main">
-        <h1 class="main-title">POKÉDEX</h1>
-        <p class="subtitle" id="subtitle">NATIONAL DEX</p>
-      </div>
-      <div class="header-side">
-        <button class="hw-btn hw-btn-sm" id="musicBtn" title="Música ambiente (M)">
-          <span class="hw-btn-icon">♪</span>
-          <span class="hw-btn-label" id="musicLabel">OFF</span>
-        </button>
-        <button class="hw-btn" id="randomBtn" title="Pokémon aleatorio (R)">
-          <span class="hw-btn-icon">⌬</span>
-          <span class="hw-btn-label">RAND</span>
-        </button>
+    <!-- CABECERA: lente, luces y perfil escalonado, como la Pokédex de Kanto -->
+    <header class="dex-header">
+      <div class="lens" id="bigLight"><i></i></div>
+      <div class="leds" aria-hidden="true"><i class="led led-red"></i><i class="led led-yellow"></i><i class="led led-green"></i></div>
+      <h1 class="wordmark">POKÉDEX</h1>
+
+      <!-- En móvil y tablet esta barra se ancla abajo, al alcance del pulgar -->
+      <nav class="mode-switcher" id="modeSwitcher" role="tablist" aria-label="Modos">
+        <button class="mode-tab active" data-mode="pokedex" role="tab" aria-selected="true" aria-controls="modePokedex"><svg class="ic" aria-hidden="true"><use href="#i-dex"/></svg><span>POKÉDEX</span></button>
+        <button class="mode-tab" data-mode="quiz" role="tab" aria-selected="false" aria-controls="modeQuiz"><svg class="ic" aria-hidden="true"><use href="#i-quiz"/></svg><span>¿QUIÉN ES?</span></button>
+        <button class="mode-tab" data-mode="duel" role="tab" aria-selected="false" aria-controls="modeDuel"><svg class="ic" aria-hidden="true"><use href="#i-duel"/></svg><span>BATALLA</span></button>
+        <button class="mode-tab" data-mode="team" role="tab" aria-selected="false" aria-controls="modeTeam"><svg class="ic" aria-hidden="true"><use href="#i-team"/></svg><span>EQUIPO</span></button>
+        <button class="mode-tab" data-mode="roulette" role="tab" aria-selected="false" aria-controls="modeRoulette"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg><span>RULETA</span></button>
+        <button class="mode-tab" data-mode="nuzlocke" role="tab" aria-selected="false" aria-controls="modeNuzlocke"><svg class="ic" aria-hidden="true"><use href="#i-skull"/></svg><span>NUZLOCKE</span></button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="hbtn hbtn-install hidden" id="installBtn" title="Instalar la app" aria-label="Instalar la app"><svg class="ic" aria-hidden="true"><use href="#i-install"/></svg></button>
+        <button class="hbtn" id="paletteBtn" title="Buscador rápido (Ctrl+K)" aria-label="Buscador rápido"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+        <button class="hbtn" id="recentFab" title="Vistos recientemente" aria-label="Vistos recientemente"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span class="recent-badge" id="recentBadge">0</span></button>
       </div>
     </header>
-
-    <!-- MODE SWITCHER -->
-    <nav class="mode-switcher" id="modeSwitcher" role="tablist" aria-label="Modos">
-      <button class="mode-tab active" data-mode="pokedex" role="tab" aria-selected="true"  aria-controls="modePokedex">📖 <span>POKÉDEX</span></button>
-      <button class="mode-tab"        data-mode="quiz"    role="tab" aria-selected="false" aria-controls="modeQuiz">❓ <span>¿QUIÉN ES?</span></button>
-      <button class="mode-tab"        data-mode="duel"    role="tab" aria-selected="false" aria-controls="modeDuel">⚔️ <span>BATALLA</span></button>
-      <button class="mode-tab"        data-mode="team"    role="tab" aria-selected="false" aria-controls="modeTeam">🛡️ <span>EQUIPO</span></button>
-      <button class="mode-tab"        data-mode="roulette" role="tab" aria-selected="false" aria-controls="modeRoulette">🎲 <span>RULETA</span></button>
-      <button class="mode-tab"        data-mode="nuzlocke" role="tab" aria-selected="false" aria-controls="modeNuzlocke">💀 <span>NUZLOCKE</span></button>
-    </nav>
 
     <!-- BODY -->
     <main class="pokedex-body">
@@ -107,208 +105,198 @@
 
       <!-- FILTER BAR -->
       <div class="filter-bar">
-        <div class="filter-row">
-          <div class="filter-group">
-            <span class="filter-label">▸ TIPO</span>
-            <!-- Opciones generadas en JS desde TYPE_LABELS_ES (fuente única) -->
-            <select class="filter-sel" id="filterType"></select>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">▸ REGLAS</span>
-            <select class="filter-sel" id="filterGen"
-                    title="Con qué reglas de generación calcular tipos y debilidades (no filtra la lista)"></select>
-          </div>
-          <div class="filter-group">
-            <span class="filter-label">▸ ORDEN</span>
-            <select class="filter-sel" id="filterSort">
-              <option value="id-asc">N.º ↑ Asc.</option>
-              <option value="id-desc">N.º ↓ Desc.</option>
-              <option value="name-asc">A → Z</option>
-              <option value="name-desc">Z → A</option>
-            </select>
-          </div>
-          <div class="filter-group filter-name-group">
-            <span class="filter-label">▸ BÚSQUEDA</span>
-            <input class="filter-input" id="filterName" placeholder="pikachu, 25..." autocomplete="off" />
-          </div>
-          <div class="filter-count-wrap">
-            <span class="filter-count" id="filterCount" role="status" aria-live="polite">— Pokémon</span>
-          </div>
+        <div class="toolbar">
+          <label class="search">
+            <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+            <input class="filter-input" id="filterName" type="search" enterkeyhint="search"
+                   aria-label="Buscar Pokémon por nombre o número"
+                   placeholder="Nombre o número" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          </label>
+          <button class="tbtn" id="filterToggle" aria-expanded="false" aria-controls="filterDrawer">
+            <svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg><span>Filtros</span><b class="tbtn-badge hidden" id="filterActive">0</b>
+          </button>
+          <button class="tbtn" id="chipView" title="Vista de lista (L)" aria-label="Vista de lista"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Lista</span></button>
+          <span class="filter-count" id="filterCount" role="status" aria-live="polite">— Pokémon</span>
         </div>
-        <!-- Personal-dex controls (favoritos / capturados / gen tabs / stats / vista) -->
-        <div class="pdex-controls" id="pdexControls"></div>
-        <div class="stat-filter-panel hidden" id="statFilterPanel"></div>
-        <div class="dex-progress-wrap" id="dexProgressWrap"></div>
+        <div class="filter-drawer hidden" id="filterDrawer">
+          <div class="filter-row">
+            <div class="filter-group">
+              <span class="filter-label">▸ TIPO</span>
+              <!-- Opciones generadas en JS desde TYPE_LABELS_ES (fuente única) -->
+              <select class="filter-sel" id="filterType"></select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">▸ REGLAS</span>
+              <select class="filter-sel" id="filterGen"
+                      title="Con qué reglas de generación calcular tipos y debilidades (no filtra la lista)"></select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">▸ ORDEN</span>
+              <select class="filter-sel" id="filterSort">
+                <option value="id-asc">N.º ↑ Asc.</option>
+                <option value="id-desc">N.º ↓ Desc.</option>
+                <option value="name-asc">A → Z</option>
+                <option value="name-desc">Z → A</option>
+              </select>
+            </div>
+          </div>
+          <!-- Personal-dex controls (favoritos / capturados / gen tabs / stats) -->
+          <div class="pdex-controls" id="pdexControls"></div>
+          <div class="stat-filter-panel hidden" id="statFilterPanel"></div>
+          <div class="dex-progress-wrap" id="dexProgressWrap"></div>
+        </div>
       </div>
 
-      <!-- STAGE SECTION (Carousel) -->
-      <section class="stage-section">
-        <div class="stage-aura" id="stageAura"></div>
-        <div class="stage-grid-bg"></div>
-
-        <button class="stage-nav stage-nav-prev" id="navPrev" aria-label="Anterior">
-          <span>◀</span>
-        </button>
-
-        <div class="stage" id="stage"></div>
-
-        <button class="stage-nav stage-nav-next" id="navNext" aria-label="Siguiente">
-          <span>▶</span>
-        </button>
-
-        <div class="stage-info">
-          <div class="stage-info-meta">
-            <span class="stage-info-num" id="stageNum">#000</span>
-            <span class="stage-info-divider">•</span>
-            <span class="stage-info-genus" id="stageGenus">Pokémon</span>
+      <!-- ═══ EL DISPOSITIVO: pantalla y mandos | bisagra | ficha ═══ -->
+      <div class="dex hidden" id="dex">
+        <div class="dex-half dex-left">
+          <div class="bezel">
+            <div class="bezel-dots" aria-hidden="true"><i></i><i></i></div>
+            <section class="stage-section" aria-label="Pantalla principal">
+              <div class="stage-aura" id="stageAura"></div>
+              <div class="stage-hud">
+                <span class="stage-info-num" id="stageNum">#000</span>
+                <span class="stage-info-genus" id="stageGenus">Pokémon</span>
+              </div>
+              <div class="stage" id="stage"></div>
+              <div class="stage-info">
+                <h2 class="stage-info-name" id="stageName">─────</h2>
+                <div class="stage-info-types" id="stageTypes"></div>
+              </div>
+            </section>
+            <div class="bezel-foot" aria-hidden="true"><i class="bezel-led"></i><span class="speaker"><i></i><i></i><i></i><i></i></span></div>
           </div>
-          <h2 class="stage-info-name" id="stageName">─────</h2>
-          <div class="stage-info-types" id="stageTypes"></div>
-          <div class="stage-tools">
-            <button class="stage-tool" id="cryBtn" title="Reproducir grito (C)">
-              <span class="st-icon">🔊</span><span class="st-label">GRITO</span>
-            </button>
-            <button class="stage-tool" id="shinyBtn" title="Variante shiny (S)">
-              <span class="st-icon">✦</span><span class="st-label">SHINY</span>
-            </button>
-            <button class="stage-tool" id="animBtn" title="Sprites animados (A)">
-              <span class="st-icon">▶</span><span class="st-label">ANIM</span>
-            </button>
+
+          <div class="controls" id="pagination">
+            <div class="stage-tools">
+              <button class="stage-tool" id="cryBtn" title="Reproducir grito (C)"><span class="st-icon"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></span><span class="st-label">GRITO</span></button>
+              <button class="stage-tool" id="shinyBtn" title="Variante shiny (S)"><span class="st-icon"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg></span><span class="st-label">SHINY</span></button>
+              <button class="stage-tool" id="animBtn" title="Sprites animados (A)"><span class="st-icon"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span class="st-label">ANIMAR</span></button>
+              <button class="stage-tool" id="favBtn" title="Favorito (F)"><span class="st-icon"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span class="st-label">FAVORITO</span></button>
+              <button class="stage-tool" id="caughtBtn" title="Capturado (G)"><span class="st-icon"><svg class="ic" aria-hidden="true"><use href="#i-ball"/></svg></span><span class="st-label">LO TENGO</span></button>
+              <button class="stage-tool" id="linkBtn" title="Copiar enlace a este Pokémon"><span class="st-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span><span class="st-label">ENLACE</span></button>
+            </div>
+            <div class="lcd-row">
+              <button class="lcd-btn" id="pagFirst" title="Primero (Inicio)" aria-label="Primero">⟪</button>
+              <div class="pag-counter">
+                <span class="pag-current" id="pagCurrent">001</span><span class="pag-divider">/</span><span class="pag-total" id="pagTotal">1025</span>
+              </div>
+              <button class="lcd-btn" id="pagLast" title="Último (Fin)" aria-label="Último">⟫</button>
+            </div>
+            <div class="dpad" role="group" aria-label="Cruceta">
+              <button class="dp dp-up"    id="pagBack10" title="Retroceder 10 (↑)" aria-label="Retroceder 10"><span>−10</span></button>
+              <button class="dp dp-left"  id="navPrev"   title="Anterior (←)"      aria-label="Anterior"><span>◀</span></button>
+              <button class="dp dp-mid"   id="randomBtn" title="Pokémon aleatorio (R)" aria-label="Pokémon aleatorio"><svg class="ic" aria-hidden="true"><use href="#i-dice"/></svg></button>
+              <button class="dp dp-right" id="navNext"   title="Siguiente (→)"     aria-label="Siguiente"><span>▶</span></button>
+              <button class="dp dp-down"  id="pagFwd10"  title="Avanzar 10 (↓)"    aria-label="Avanzar 10"><span>+10</span></button>
+            </div>
           </div>
         </div>
-      </section>
 
-      <!-- PAGINATION -->
-      <div class="pagination" id="pagination">
-        <button class="pag-btn" id="pagFirst" title="Primero">⟪</button>
-        <button class="pag-btn" id="pagBack10" title="Retroceder 10">«</button>
-        <div class="pag-counter">
-          <span class="pag-current" id="pagCurrent">001</span>
-          <span class="pag-divider">/</span>
-          <span class="pag-total" id="pagTotal">1025</span>
+        <div class="dex-hinge" aria-hidden="true"></div>
+
+        <div class="dex-half dex-right">
+          <!-- El teclado azul de la mitad derecha elige qué muestra la ficha -->
+          <div class="dex-keys" role="tablist" aria-label="Secciones de la ficha">
+            <button class="dex-key active" role="tab" id="key-datos" data-panel="datos" aria-controls="panel-datos" aria-selected="true">DATOS</button>
+            <button class="dex-key" role="tab" id="key-stats" data-panel="stats" aria-controls="panel-stats" aria-selected="false">STATS</button>
+            <button class="dex-key" role="tab" id="key-ataques" data-panel="ataques" aria-controls="panel-ataques" aria-selected="false">ATAQUES</button>
+            <button class="dex-key" role="tab" id="key-evolucion" data-panel="evolucion" aria-controls="panel-evolucion" aria-selected="false">EVOLUCIÓN</button>
+            <button class="dex-key" role="tab" id="key-lugares" data-panel="lugares" aria-controls="panel-lugares" aria-selected="false">LUGARES</button>
+          </div>
+          <div class="card-wrapper" id="cardWrapper">
+            <div class="card-loading hidden" id="cardLoading"><i></i></div>
+            <div class="pokedex-card" id="pokedexCard">
+              <div class="data-panel" id="panel-datos" role="tabpanel" aria-labelledby="key-datos">
+                <div class="profile">
+                  <button class="profile-art" id="artBtn" title="Ver todos los sprites" aria-label="Ver todos los sprites">
+                    <img class="pokemon-img" id="pokemonSprite" alt="" />
+                  </button>
+                  <dl class="profile-meta">
+                    <div><dt>Altura</dt><dd id="pokeHeight">—</dd></div>
+                    <div><dt>Peso</dt><dd id="pokeWeight">—</dd></div>
+                    <div><dt>Exp. base</dt><dd id="pokeExp">—</dd></div>
+                  </dl>
+                </div>
+                <div class="gen-note hidden" id="genNote"></div>
+                <div class="varieties-wrap hidden" id="varietiesWrap">
+                  <div class="varieties-label">▸ FORMAS</div>
+                  <div class="varieties-list" id="varietiesList"></div>
+                </div>
+                <div class="section-block">
+                  <div class="section-title-row">
+                    <div class="section-title">◆ ENTRADA</div>
+                    <button class="speak-btn" id="speakBtn" title="Leer la entrada en voz alta"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg><span>LEER</span></button>
+                    <select class="version-sel" id="versionSel" title="Versión del juego"></select>
+                  </div>
+                  <p class="poke-description" id="pokeDescription">—</p>
+                </div>
+                <div class="section-block">
+                  <div class="section-title">◆ HABILIDADES <small class="section-hint">(toca para ver)</small></div>
+                  <div class="abilities-list" id="pokeAbilities"></div>
+                </div>
+                <div class="section-block">
+                  <div class="section-title">◆ NOTA PERSONAL <small class="section-hint">(se guarda automáticamente)</small></div>
+                  <textarea class="poke-note" id="pokeNote" rows="2"
+                  placeholder="Ej: lo usé en mi run de Esmeralda..." maxlength="500"></textarea>
+                </div>
+              </div>
+              <div class="data-panel hidden" id="panel-stats" role="tabpanel" aria-labelledby="key-stats">
+                <div class="section-block">
+                  <div class="section-title">◆ ESTADÍSTICAS BASE</div>
+                  <div class="stats-list" id="pokeStats"></div>
+                </div>
+                <div class="section-block">
+                  <div class="section-title">◆ DEBILIDADES Y RESISTENCIAS</div>
+                  <div class="weaknesses-grid" id="weaknessesGrid"></div>
+                </div>
+              </div>
+              <div class="data-panel hidden" id="panel-ataques" role="tabpanel" aria-labelledby="key-ataques">
+                <div class="section-block">
+                  <div class="section-title-row">
+                    <div class="section-title">◆ MOVIMIENTOS <small class="section-hint">(toca para ver)</small></div>
+                    <select class="version-sel" id="moveVersionSel" title="Juego"></select>
+                  </div>
+                  <div class="move-method-tabs" id="moveMethodTabs"></div>
+                  <div class="moves-list" id="pokeMoves"></div>
+                </div>
+              </div>
+              <div class="data-panel hidden" id="panel-evolucion" role="tabpanel" aria-labelledby="key-evolucion">
+                <div class="section-block">
+                  <div class="section-title">◆ CADENA EVOLUTIVA</div>
+                  <div class="evo-chain" id="evoChain">
+                    <span class="evo-empty">—</span>
+                  </div>
+                </div>
+                <div class="section-block">
+                  <div class="section-title">◆ CRIANZA Y CAPTURA</div>
+                  <div class="breed-grid" id="breedGrid"></div>
+                  <div class="ball-grid" id="ballGrid"></div>
+                </div>
+              </div>
+              <div class="data-panel hidden" id="panel-lugares" role="tabpanel" aria-labelledby="key-lugares">
+                <div class="section-block">
+                  <div class="section-title">◆ LOCALIZACIONES</div>
+                  <div class="locations-list" id="locationsList">
+                    <span class="loc-empty">—</span>
+                  </div>
+                </div>
+                <div class="section-block hidden" id="heldItemsBlock">
+                  <div class="section-title">◆ OBJETOS QUE LLEVA <small class="section-hint">(en estado salvaje)</small></div>
+                  <div class="held-items" id="heldItems"></div>
+                </div>
+                <div class="section-block">
+                  <div class="section-title">◆ NÚMEROS DE DEX REGIONAL</div>
+                  <div class="dex-numbers" id="dexNumbers"></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <button class="pag-btn" id="pagFwd10" title="Avanzar 10">»</button>
-        <button class="pag-btn" id="pagLast" title="Último">⟫</button>
       </div>
 
-      <!-- COMPACT LIST VIEW (toggle) -->
+      <!-- LISTA -->
       <div class="compact-list hidden" id="compactList"></div>
-
-      <!-- DETAIL CARD -->
-      <div class="card-wrapper hidden" id="cardWrapper">
-        <div class="card-loading hidden" id="cardLoading">
-          <div class="ball"></div>
-        </div>
-        <div class="pokedex-card" id="pokedexCard">
-          <div class="card-left">
-            <div class="poke-number-badge" id="pokeNumber">#000</div>
-            <div class="screen-frame">
-              <div class="screen-corner tl"></div>
-              <div class="screen-corner tr"></div>
-              <div class="screen-corner bl"></div>
-              <div class="screen-corner br"></div>
-              <div class="screen">
-                <img class="pokemon-img" id="pokemonSprite" src="" alt="" />
-                <div class="screen-scanlines"></div>
-              </div>
-            </div>
-            <div class="types-row" id="typesRow"></div>
-            <div class="gen-note hidden" id="genNote"></div>
-            <div class="varieties-wrap hidden" id="varietiesWrap">
-              <div class="varieties-label">▸ FORMAS</div>
-              <div class="varieties-list" id="varietiesList"></div>
-            </div>
-            <div class="meta-row">
-              <div class="meta-box">
-                <span class="meta-label">Altura</span>
-                <span class="meta-val" id="pokeHeight">—</span>
-              </div>
-              <div class="meta-sep">|</div>
-              <div class="meta-box">
-                <span class="meta-label">Peso</span>
-                <span class="meta-val" id="pokeWeight">—</span>
-              </div>
-            </div>
-            <div class="meta-box full-width">
-              <span class="meta-label">Experiencia Base</span>
-              <span class="meta-val" id="pokeExp">—</span>
-            </div>
-          </div>
-
-          <div class="card-right">
-            <h2 class="pokemon-name" id="pokeName">???</h2>
-            <p class="pokemon-genus" id="pokeGenus">Pokémon</p>
-            <div class="section-block">
-              <div class="section-title-row">
-                <div class="section-title">◆ ENTRADA POKÉDEX</div>
-                <select class="version-sel" id="versionSel" title="Versión del juego"></select>
-              </div>
-              <p class="poke-description" id="pokeDescription">—</p>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ CADENA EVOLUTIVA</div>
-              <div class="evo-chain" id="evoChain">
-                <span class="evo-empty">—</span>
-              </div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ HABILIDADES <small class="section-hint">(click para detalle)</small></div>
-              <div class="abilities-list" id="pokeAbilities"></div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ DEBILIDADES Y RESISTENCIAS</div>
-              <div class="weaknesses-grid" id="weaknessesGrid"></div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ ESTADÍSTICAS BASE</div>
-              <div class="stats-list" id="pokeStats"></div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ CRIANZA Y CAPTURA</div>
-              <div class="breed-grid" id="breedGrid"></div>
-              <div class="ball-grid" id="ballGrid"></div>
-            </div>
-            <div class="section-block hidden" id="heldItemsBlock">
-              <div class="section-title">◆ OBJETOS QUE LLEVA <small class="section-hint">(en estado salvaje)</small></div>
-              <div class="held-items" id="heldItems"></div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ NÚMEROS DE DEX REGIONAL</div>
-              <div class="dex-numbers" id="dexNumbers"></div>
-            </div>
-            <div class="section-block">
-              <div class="section-title-row">
-                <div class="section-title">◆ MOVIMIENTOS <small class="section-hint">(click para detalle)</small></div>
-                <select class="version-sel" id="moveVersionSel" title="Juego"></select>
-              </div>
-              <div class="move-method-tabs" id="moveMethodTabs"></div>
-              <div class="moves-list" id="pokeMoves"></div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ LOCALIZACIONES</div>
-              <div class="locations-list" id="locationsList">
-                <span class="loc-empty">—</span>
-              </div>
-            </div>
-            <div class="section-block">
-              <div class="section-title">◆ NOTA PERSONAL <small class="section-hint">(se guarda automáticamente)</small></div>
-              <textarea class="poke-note" id="pokeNote" rows="2"
-                placeholder="Ej: lo usé en mi run de Esmeralda..." maxlength="500"></textarea>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ═══ MODAL (moves / abilities) ═══ -->
-      <div class="modal-overlay hidden" id="modalOverlay">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalContent">
-          <button class="modal-close" id="modalClose" aria-label="Cerrar">✕</button>
-          <div class="modal-loading hidden" id="modalLoading">
-            <div class="ball"></div>
-          </div>
-          <div class="modal-content" id="modalContent"></div>
-        </div>
-      </div>
 
       <!-- LOADING / EMPTY / ERROR STATES -->
       <div class="catalog-loading" id="catalogLoading">
@@ -317,12 +305,13 @@
       </div>
 
       <div class="no-results hidden" id="noResults">
-        <span class="no-results-icon">⬡</span>
-        <p>No se encontraron Pokémon con esos filtros.</p>
+        <span class="no-results-icon">?</span>
+        <p>Ningún Pokémon coincide con esos filtros.</p>
+        <button class="tbtn" id="clearFilters">Quitar filtros</button>
       </div>
 
       <div class="catalog-error hidden" id="catalogError">
-        <span>⚠ Error al cargar. Por favor recarga la página.</span>
+        <span>No se pudo cargar el catálogo. Comprueba tu conexión y recarga la página.</span>
       </div>
 
       <div class="type-loading hidden" id="typeLoading">
@@ -394,7 +383,7 @@
       ═══════════════════════════════ -->
       <section class="mode-view hidden" id="modeDuel" role="tabpanel" aria-label="Simulador de batalla">
         <div class="duel-wrap">
-          <h2 class="tool-title">⚔️ SIMULADOR DE BATALLA</h2>
+          <h2 class="tool-title">SIMULADOR DE BATALLA</h2>
           <p class="tool-subtitle">Comparación completa, tipos, daño en ambas direcciones y pronóstico</p>
 
           <div class="duel-pickers">
@@ -484,7 +473,7 @@
       <section class="mode-view hidden" id="modeTeam" role="tabpanel" aria-label="Constructor de equipo">
         <div class="team-wrap">
           <div class="team-header">
-            <h2 class="tool-title">🛡️ CONSTRUCTOR DE EQUIPO</h2>
+            <h2 class="tool-title">CONSTRUCTOR DE EQUIPO</h2>
             <div class="team-picker">
               <div class="pkm-picker" id="teamPicker"></div>
               <button class="team-clear" id="teamClear">⌫ Limpiar</button>
@@ -541,7 +530,7 @@
       ═══════════════════════════════ -->
       <section class="mode-view hidden" id="modeRoulette" role="tabpanel" aria-label="Ruleta aleatoria">
         <div class="rou-wrap">
-          <h2 class="tool-title">🎲 RULETA NUZLOCKE</h2>
+          <h2 class="tool-title">RULETA NUZLOCKE</h2>
           <p class="tool-subtitle">Genera un equipo aleatorio para tu próximo run</p>
           <div class="rou-config">
             <div class="rou-field">
@@ -588,7 +577,7 @@
       ═══════════════════════════════ -->
       <section class="mode-view hidden" id="modeNuzlocke" role="tabpanel" aria-label="Tracker Nuzlocke">
         <div class="nuz-wrap">
-          <h2 class="tool-title">💀 TRACKER NUZLOCKE</h2>
+          <h2 class="tool-title">TRACKER NUZLOCKE</h2>
           <p class="tool-subtitle">Un encuentro por ruta, y lo que cae, cae</p>
 
           <div class="nuz-config">
@@ -641,6 +630,19 @@
       <span>PokéAPI</span>
     </footer>
 
+  </div>
+
+  <!-- Fuera de los modos a propósito: vivía dentro de la sección Pokédex y, al
+       abrir un movimiento con Ctrl+K desde otro modo, quedaba oculto con ella -->
+  <!-- ═══ MODAL (moves / abilities) ═══ -->
+  <div class="modal-overlay hidden" id="modalOverlay">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalContent">
+      <button class="modal-close" id="modalClose" aria-label="Cerrar">✕</button>
+      <div class="modal-loading hidden" id="modalLoading">
+        <div class="ball"></div>
+      </div>
+      <div class="modal-content" id="modalContent"></div>
+    </div>
   </div>
 
   <script src="js/index.js" defer></script>

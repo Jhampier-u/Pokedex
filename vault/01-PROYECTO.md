@@ -10,8 +10,10 @@ Idioma de la interfaz, comentarios y commits: **español**.
 
 ```
 index.html               ~650 líneas  Estructura y los 6 modos
-styles.css              ~3300 líneas  Todos los estilos
-js/index.js             ~3600 líneas  Toda la lógica
+styles.css              ~3150 líneas  Estilos de los modos y sus piezas
+device.css               ~700 líneas  Carcasa, cabecera, pantalla, botonera,
+                                      arranque y TODOS los puntos de corte
+js/index.js             ~5800 líneas  Toda la lógica
 sw.js                                 Service worker (offline)
 manifest.webmanifest                  PWA
 fonts/                                Nintendo DS BIOS + fuentes Pokémon
@@ -51,7 +53,7 @@ Además: `PDEX` (favoritos, capturados, notas, recientes), `pdexUI`,
 1. **`apiFetch(url)`** — todo lo que va a PokéAPI pasa por aquí. Consulta
    IndexedDB (TTL 30 días); si hay acierto no toca la red. Además deduplica
    peticiones en vuelo: dos sitios pidiendo lo mismo comparten una llamada.
-2. **GraphQL** (`beta.pokeapi.co/graphql/v1beta`) para cargas masivas: stats de
+2. **GraphQL** (`graphql.pokeapi.co/v1beta2`) para cargas masivas: stats de
    los 1025, flags de legendario, las 25 naturalezas, los encuentros por zona de
    cada juego y la pertenencia a Pokédex regionales. Una petición cada una.
 3. **Service worker** — `network-first` para los archivos de la app,
@@ -69,6 +71,9 @@ excepciones legítimas son las consultas GraphQL, que son POST.
 | `apiFetch(url)` | Fetch con caché persistente |
 | `detailCachePut(k, d)` | Caché en memoria acotada a 300 entradas (LRU) |
 | `applySprite(img, id, opts)` | Sprite con fallback controlado (un reintento) |
+| `fitSprite(img)` / `opaqueBox` | Escala los `img[data-fit]` según su dibujo real |
+| `showPanel(nombre)` | Teclas de la ficha: datos, stats, ataques, evolucion, lugares |
+| `moveEs` / `abilityEs` / `itemEs` / `locationEs` / `tipoEs` | Nombres en español, con el inglés como respaldo |
 | `renderTypeBadges(cont, types)` | Badges de tipo, un solo sitio |
 | `computeStat(...)` / `actualStatsFor(...)` | Fórmula oficial de stats |
 | `calcDamage(atk, def, move, lvl, opts)` | Fórmula oficial de daño |
@@ -87,7 +92,8 @@ Los atajos de teclado solo actúan si `state.mode === "pokedex"`.
 «⇄ Datos».
 
 `IndexedDB` (`pokedex-cache` / store `api`): respuestas de la API, más las
-claves especiales `stats:all:v1`, `species:flags:v1`, `natures:v1`,
+claves especiales `stats:all:v1`, `species:flags:v1`, `natures:v2`,
+`nombres:es:v2`,
 `nuz:versions:v1`, `nuz:pool:{version}:v1` y `dex:members:v1`.
 
 ## Convenciones

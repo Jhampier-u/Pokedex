@@ -104,14 +104,15 @@ cachear en local lo que se descargue. La app lo cumple en dos niveles:
   sprites y respuestas de la API (*cache-first*, porque son inmutables).
 
 Las estadísticas de los 1025 Pokémon se piden en **una sola consulta GraphQL** a
-`beta.pokeapi.co/graphql/v1beta`, con REST como plan B si ese endpoint —que está
-en beta— no responde.
+`graphql.pokeapi.co/v1beta2`, con REST como plan B si ese endpoint —que está en
+beta— no responde.
 
 ## Estructura
 
 ```
-index.html                 Estructura y los cinco modos
-styles.css                 Estilos
+index.html                 Estructura y los seis modos
+styles.css                 Estilos de los modos y sus piezas
+device.css                 La carcasa: cabecera, pantalla, botonera, arranque
 js/index.js                Toda la lógica
 sw.js                      Service worker (caché offline)
 manifest.webmanifest       Manifiesto PWA

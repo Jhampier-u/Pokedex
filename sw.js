@@ -9,22 +9,29 @@
 //   · Sprites y respuestas de PokéAPI → cache-first. Son inmutables, así que
 //     una vez descargados no vuelve a hacer falta la red.
 // ════════════════════════════════════════════════════════
-const VERSION     = "v2";
-const SHELL_CACHE = `pokedex-shell-${VERSION}`;
-const ASSET_CACHE = `pokedex-assets-${VERSION}`;
+const SHELL_CACHE = "pokedex-shell-v3";
+// Versión propia: subir la de la app no debe borrar los sprites ya guardados,
+// que son lo que permite usarla sin conexión.
+const ASSET_CACHE = "pokedex-assets-v2";
+
+// Con cobertura mala, network-first dejaba la app instalada en blanco hasta que
+// la red se rendía. Pasado este margen se sirve la copia guardada (y la
+// respuesta de la red, si acaba llegando, la actualiza para la próxima vez).
+const RED_LENTA_MS = 2500;
 
 const SHELL = [
   "./",
   "./index.html",
   "./styles.css",
+  "./device.css",
   "./js/index.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
   "./icon-maskable-192.png",
   "./icon-maskable-512.png",
+  "./apple-touch-icon.png",
   "./fonts/Nintendo-DS-BIOS.ttf",
-  "./fonts/Pokemon Hollow.ttf",
   "./fonts/Pokemon Solid.ttf",
 ];
 
@@ -63,14 +70,17 @@ self.addEventListener("fetch", event => {
     event.respondWith(
       caches.open(ASSET_CACHE).then(async cache => {
         const hit = await cache.match(req);
-        if (hit) return hit;
+        // Los sprites se piden ahora con crossorigin (hay que leer sus píxeles
+        // para encajarlos). Una copia opaca, guardada por versiones anteriores,
+        // haría fallar esa petición: se ignora y se vuelve a pedir.
+        if (hit && !(hit.type === "opaque" && req.mode === "cors")) return hit;
         try {
           const res = await fetch(req);
           // Las respuestas opacas (no-cors) también valen para imágenes
           if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
           return res;
         } catch {
-          return hit || Response.error();
+          return Response.error();
         }
       })
     );
@@ -79,25 +89,24 @@ self.addEventListener("fetch", event => {
 
   // ── Archivos de la app: network-first ──
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      fetch(req)
-        .then(res => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(SHELL_CACHE).then(c => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(async () => {
-          const hit = await caches.match(req);
-          if (hit) return hit;
-          // Navegación sin red: servimos la app desde caché
-          if (req.mode === "navigate") {
-            const shell = await caches.match("./index.html");
-            if (shell) return shell;
-          }
-          return Response.error();
-        })
-    );
+    event.respondWith((async () => {
+      const red = fetch(req).then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then(c => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      });
+      const guardada = async () =>
+        (await caches.match(req)) ||
+        // Navegación sin red: servimos la app desde caché
+        (req.mode === "navigate" ? caches.match("./index.html") : undefined);
+      const lenta = new Promise(res => setTimeout(res, RED_LENTA_MS)).then(guardada);
+      try {
+        return (await Promise.race([red, lenta])) || (await red);
+      } catch {
+        return (await guardada()) || Response.error();
+      }
+    })());
   }
 });

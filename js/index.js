@@ -4,11 +4,11 @@
 
 // ── Lookup tables ────────────────────────────────────────
 const STAT_NAMES = {
-  hp:               "HP",
-  attack:           "ATK",
+  hp:               "PS",
+  attack:           "ATQ",
   defense:          "DEF",
-  "special-attack": "SP.ATK",
-  "special-defense":"SP.DEF",
+  "special-attack": "AT. ESP",
+  "special-defense":"DEF. ESP",
   speed:            "VEL",
 };
 const STAT_CLASS = {
@@ -155,6 +155,8 @@ const TYPE_LABELS_ES = {
   dark:"SINIESTRO", steel:"ACERO", fairy:"HADA"
 };
 
+const tipoEs = t => TYPE_LABELS_ES[t] || String(t).toUpperCase();
+
 const VERSION_LABELS = {
   "red":"Rojo","blue":"Azul","yellow":"Amarillo",
   "gold":"Oro","silver":"Plata","crystal":"Cristal",
@@ -222,7 +224,6 @@ const state = {
 // ── DOM refs ─────────────────────────────────────────────
 const $ = id => document.getElementById(id);
 
-const introOverlay = $("introOverlay");
 const bigLight     = $("bigLight");
 
 const filterType   = $("filterType");
@@ -244,7 +245,7 @@ const pagFwd10   = $("pagFwd10");
 const pagLast    = $("pagLast");
 const pagCurrent = $("pagCurrent");
 const pagTotal   = $("pagTotal");
-const pagination = $("pagination");
+const dexEl      = $("dex");
 
 const cardWrapper = $("cardWrapper");
 const cardLoading = $("cardLoading");
@@ -258,8 +259,6 @@ const randomBtn  = $("randomBtn");
 const cryBtn     = $("cryBtn");
 const shinyBtn   = $("shinyBtn");
 const animBtn    = $("animBtn");
-const musicBtn   = $("musicBtn");
-const musicLabel = $("musicLabel");
 
 const versionSel      = $("versionSel");
 const pokeDescription = $("pokeDescription");
@@ -313,6 +312,68 @@ function applySprite(img, id, opts = {}) {
   img.src = spriteFor(id, opts);
 }
 
+// ── Encaje de sprites ────────────────────────────────────
+// Los PNG son de 96×96, pero el dibujo ocupa solo una parte: Bulbasaur mide
+// unos 40 px y el resto es margen transparente. Por eso se veían diminutos por
+// grande que fuera el marco. Se mide la caja opaca y se amplía hasta llenarlo.
+//
+// Va por delegación (el evento load no burbujea, pero sí se captura), así que
+// cualquier <img data-fit crossorigin> lo hereda sin código propio.
+// crossorigin es imprescindible: sin él el canvas queda «contaminado» y
+// getImageData lanza SecurityError.
+//
+// Se usan las propiedades sueltas `scale` y `translate`, no `transform`, porque
+// este último ya lo ocupan las animaciones de flotación y revelado.
+const FIT_MAX    = 5;            // tope, para no convertir a Joltik en un muro
+const fitCache   = new Map();
+const fitCanvas  = document.createElement("canvas");
+
+function opaqueBox(img) {
+  if (fitCache.has(img.src)) return fitCache.get(img.src);
+  const w = img.naturalWidth, h = img.naturalHeight;
+  let box = null;
+  try {
+    fitCanvas.width = w; fitCanvas.height = h;      // redimensionar ya lo limpia
+    const ctx = fitCanvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (px[(y * w + x) * 4 + 3] > 16) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    if (x1 >= 0) box = { x0, y0, x1: x1 + 1, y1: y1 + 1, w, h };
+  } catch { /* sin CORS no se puede medir: se queda a tamaño normal */ }
+  fitCache.set(img.src, box);
+  return box;
+}
+function fitSprite(img) {
+  if (!img.naturalWidth) return;
+  // Los GIF ya vienen recortados al movimiento completo; medir solo su primer
+  // fotograma haría que los demás se saliesen del marco.
+  const gif = /\.gif$/.test(img.src);
+  const n   = { x0: 0, y0: 0, x1: img.naturalWidth, y1: img.naturalHeight,
+                w: img.naturalWidth, h: img.naturalHeight };
+  const b    = gif ? n : (opaqueBox(img) || n);
+  const lado = Math.max(b.w, b.h);                  // object-fit: contain
+  const esc  = Math.min(lado / (b.x1 - b.x0), lado / (b.y1 - b.y0), FIT_MAX);
+  const cx   = ((b.x0 + b.x1) / 2 - b.w / 2) / lado;
+  const cy   = ((b.y0 + b.y1) / 2 - b.h / 2) / lado;
+  const pie  = (b.y1 - b.h / 2) / lado;
+  // En la pantalla principal los pies se apoyan en la plataforma; en el resto,
+  // centrado.
+  const ty = img.dataset.fit === "suelo" ? 50 - esc * pie * 100 : -esc * cy * 100;
+  img.style.scale     = esc.toFixed(3);
+  img.style.translate = `${(-esc * cx * 100).toFixed(2)}% ${ty.toFixed(2)}%`;
+}
+document.addEventListener("load", e => {
+  if (e.target instanceof HTMLImageElement && e.target.dataset.fit !== undefined) fitSprite(e.target);
+}, true);
+
 function officialArtFor(id, shiny = false) {
   const base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork";
   return shiny ? `${base}/shiny/${id}.png` : `${base}/${id}.png`;
@@ -343,6 +404,10 @@ function regionForId(id) {
 //  y solo salimos a la red la primera vez. Si IndexedDB falla o no existe,
 //  degrada a un fetch normal sin romper nada.
 // ════════════════════════════════════════════════════════
+// beta.pokeapi.co/graphql/v1beta dejó de responder (521). Este es su relevo
+// oficial; mismo esquema, pero sin el prefijo pokemon_v2_ en los nombres.
+const GRAPHQL_URL     = "https://graphql.pokeapi.co/v1beta2";
+
 const IDB_NAME    = "pokedex-cache";
 const IDB_STORE   = "api";
 const IDB_VERSION = 1;
@@ -402,18 +467,6 @@ async function apiFetch(url) {
 }
 
 // ════════════════════════════════════════════════════════
-//  INTRO
-// ════════════════════════════════════════════════════════
-window.addEventListener("load", () => {
-  setTimeout(() => introOverlay.classList.add("open"), 350);
-  setTimeout(() => {
-    introOverlay.style.transition = "opacity 0.25s";
-    introOverlay.style.opacity = "0";
-  }, 950);
-  setTimeout(() => introOverlay.style.display = "none", 1220);
-});
-
-// ════════════════════════════════════════════════════════
 //  CATALOG
 // ════════════════════════════════════════════════════════
 // Los modos quiz/duelo/equipo/ruleta leen state.allPokemon; si se abren antes
@@ -434,9 +487,6 @@ async function loadCatalog() {
     state.allPokemon = data.results.map(p => ({ id: getId(p.url), name: p.name }));
     catalogLoading.classList.add("hidden");
     pagTotal.textContent = state.allPokemon.length;
-    // El subtítulo decía "1025 ENTRIES" a mano; ahora sale del catálogo real
-    const sub = $("subtitle");
-    if (sub) sub.textContent = `NATIONAL DEX · ${state.allPokemon.length} ENTRIES`;
     pdexRenderRecent();
     pdexRenderProgress();
     markCatalogReady(true);
@@ -528,23 +578,55 @@ async function applyFilters({ resetIndex = false } = {}) {
   state.filtered = list;
   if (resetIndex || state.current >= list.length) state.current = 0;
   filterCount.textContent = `${list.length} Pokémon`;
+  syncFilterBadge(sf.active);
 
   pdexRenderProgress();
   if (list.length === 0) {
     stage.innerHTML = "";
-    cardWrapper.classList.add("hidden");
-    pagination.classList.add("hidden");
+    dexEl.classList.add("hidden");
     $("compactList").classList.add("hidden");
     noResults.classList.remove("hidden");
     return;
   }
   noResults.classList.add("hidden");
-  pagination.classList.remove("hidden");
   pagTotal.textContent = list.length;
 
   renderStage();
   scheduleDetailLoad();
   pdexApplyViewMode();
+}
+
+// Con el cajón de filtros plegado no se ve qué hay activo; el número lo dice.
+function syncFilterBadge(statsActivos) {
+  const n = [filterType.value, $("filterType2")?.value,
+             state.regionMode === "dex" ? state.dex : state.region,
+             pdexUI.favOnly, pdexUI.caughtOnly, statsActivos,
+             state.gen < CURRENT_GEN, filterSort.value !== "id-asc"].filter(Boolean).length;
+  const b = $("filterActive");
+  b.textContent = n;
+  b.classList.toggle("hidden", n === 0);
+}
+// Relaja TODOS los filtros que puedan ocultar a un Pokémon.
+function resetFilterControls() {
+  filterName.value = "";
+  filterType.value = "";
+  state.region     = "";
+  state.dex        = "";
+  const type2 = $("filterType2");
+  if (type2) type2.value = "";
+
+  pdexUI.favOnly = false;
+  pdexUI.caughtOnly = false;
+  $("chipFav")?.classList.remove("on");
+  $("chipCaught")?.classList.remove("on");
+
+  const statPanel = $("statFilterPanel");
+  if (statPanel && !statPanel.classList.contains("hidden")) {
+    statPanel.classList.add("hidden");
+    $("chipStats")?.classList.remove("on");
+  }
+  pdexSyncGenTabs();
+  pdexSyncDexTabs();
 }
 
 // ════════════════════════════════════════════════════════
@@ -561,17 +643,11 @@ function createStageItem(p, off) {
   div.dataset.id = p.id;
   div.dataset.lastOff = off;
   div.innerHTML = `
-    <div class="stage-screen">
-      <div class="screen-corner tl"></div>
-      <div class="screen-corner tr"></div>
-      <div class="screen-corner bl"></div>
-      <div class="screen-corner br"></div>
-      <div class="stage-screen-inner">
-        <img alt="${p.name}" loading="lazy"/>
-      </div>
-    </div>`;
-  applySprite(div.querySelector("img"), p.id,
-              { shiny: state.shinyMode, animated: state.animatedMode });
+    <span class="stage-shadow"></span>
+    <img alt="${p.name}" crossorigin="anonymous" data-fit="suelo" draggable="false"/>`;
+  const img = div.querySelector("img");
+  img.dataset.sprite = p.id;
+  applySprite(img, p.id, { shiny: state.shinyMode, animated: state.animatedMode });
   div.addEventListener("click", () => {
     const o = parseInt(div.dataset.lastOff, 10);
     if (o !== 0) navigate(o);
@@ -618,8 +694,10 @@ function renderStage() {
 }
 function refreshSprites() {
   stage.querySelectorAll(".stage-item").forEach(el => {
-    const id = parseInt(el.dataset.id, 10);
     const img = el.querySelector("img");
+    // dataset.sprite y no dataset.id: con una forma alternativa abierta (Raichu
+    // de Alola) el sprite visible no es el de la especie base.
+    const id = parseInt(img?.dataset.sprite || el.dataset.id, 10);
     if (img) applySprite(img, id, { shiny: state.shinyMode, animated: state.animatedMode });
     el.classList.toggle("shiny", state.shinyMode);
   });
@@ -627,7 +705,7 @@ function refreshSprites() {
   if (cur) {
     const img = $("pokemonSprite");
     img.onerror = null;
-    img.src = officialArtFor(cur.id, state.shinyMode);
+    img.src = officialArtFor(state.currentVariety ? spriteGallery.data.id : cur.id, state.shinyMode);
   }
 }
 function updatePagination() {
@@ -642,6 +720,9 @@ function updatePagination() {
   pagFwd10.disabled = cur >= len - 1;
   pagLast.disabled = cur >= len - 1;
 }
+
+// Toque háptico al pulsar la cruceta (solo Android; el resto lo ignora)
+function haptic() { try { navigator.vibrate?.(8); } catch {} }
 
 function navigate(delta) {
   const len = state.filtered.length;
@@ -664,6 +745,7 @@ function navigateTo(idx) {
 function navigateRandom() {
   const len = state.filtered.length;
   if (len === 0) return;
+  if (pdexUI.listView) { pdexUI.listView = false; pdexApplyViewMode(); }
   state.current = Math.floor(Math.random() * len);
   state.currentVariety = null;
   renderStage();
@@ -678,25 +760,7 @@ function jumpToId(id) {
   // No está en la vista actual. Hay que relajar TODOS los filtros que puedan
   // estarlo ocultando —antes solo se limpiaban tres y el salto fallaba en
   // silencio con "★ Favoritos", "◉ Capturados", 2.º tipo o el filtro de stats.
-  filterName.value = "";
-  filterType.value = "";
-  state.region     = "";
-  state.dex        = "";
-  const type2 = $("filterType2");
-  if (type2) type2.value = "";
-
-  pdexUI.favOnly = false;
-  pdexUI.caughtOnly = false;
-  $("chipFav")?.classList.remove("on");
-  $("chipCaught")?.classList.remove("on");
-
-  const statPanel = $("statFilterPanel");
-  if (statPanel && !statPanel.classList.contains("hidden")) {
-    statPanel.classList.add("hidden");
-    $("chipStats")?.classList.remove("on");
-  }
-  pdexSyncGenTabs();
-  pdexSyncDexTabs();
+  resetFilterControls();
 
   applyFilters({ resetIndex: true }).then(() => {
     const i2 = state.filtered.findIndex(p => p.id === id);
@@ -711,6 +775,7 @@ pagLast.addEventListener("click",  () => navigateTo(state.filtered.length - 1));
 pagBack10.addEventListener("click",() => navigate(-10));
 pagFwd10.addEventListener("click", () => navigate(+10));
 randomBtn.addEventListener("click", navigateRandom);
+$("pagination").addEventListener("click", e => { if (e.target.closest("button")) haptic(); });
 
 // ── Touch swipe on the stage carousel ───────────────────
 // On mobile, drag horizontally with your finger to navigate.
@@ -816,6 +881,12 @@ document.addEventListener("keydown", e => {
     else trapFocus(galEl.querySelector(".gal-card"), e);
     return;
   }
+  const insEl = document.getElementById("installOverlay");
+  if (insEl && !insEl.classList.contains("hidden")) {
+    if (e.key === "Escape") closeDialog(insEl);
+    else trapFocus(insEl.querySelector(".help-card"), e);
+    return;
+  }
   const recentEl = document.getElementById("recentPanel");
   if (recentEl && recentEl.classList.contains("open")) {
     if (e.key === "Escape") pdexCloseRecent();
@@ -853,12 +924,19 @@ document.addEventListener("keydown", e => {
 let detailTimer = null;
 let detailRequestSeq = 0;
 
+// El tamaño del nombre depende de su longitud (el CSS lee --len): así
+// «FLUTTER MANE» cabe en la pantalla sin encoger a «MEW».
+function setStageName(name) {
+  stageName.textContent = name.replace(/-/g, " ").toUpperCase();
+  stageName.style.setProperty("--len", Math.max(name.length, 7));
+}
+
 function scheduleDetailLoad() {
   if (detailTimer) clearTimeout(detailTimer);
   const cur = state.filtered[state.current];
   if (!cur) return;
   stageNum.textContent  = `#${padId(cur.id)}`;
-  stageName.textContent = cur.name.toUpperCase();
+  setStageName(cur.name);
   pdexUpdateForCurrent(cur);
   syncHash();
 
@@ -867,7 +945,11 @@ function scheduleDetailLoad() {
     state.currentRegion = newRegion;
     if (state.musicOn) updateMusicChord(newRegion);
   }
-  detailTimer = setTimeout(loadCenterDetail, 380);
+  stopSpeaking();
+  // La espera evita pedir fichas de los que solo pasan de largo; si ya está en
+  // memoria no hay nada que pedir y se pinta casi al momento.
+  const lista = state.detailCache[cur.id] && state.speciesCache[cur.id];
+  detailTimer = setTimeout(loadCenterDetail, lista ? 60 : 260);
 }
 
 // La caché en memoria crecía sin tope: cada objeto /pokemon trae la lista
@@ -892,6 +974,56 @@ async function fetchPokemonByName(nameOrId) {
   return data;
 }
 
+// ── Nombres oficiales en español ─────────────────────────
+// La ficha de un Pokémon solo trae el identificador inglés de sus movimientos
+// y habilidades («double-edge»); el nombre español vive en el recurso de cada
+// uno, y pedirlos sería una petición por movimiento. GraphQL los da todos
+// de golpe. Si falla, se sigue mostrando el identificador, como antes.
+const NOMBRES_KEY = "nombres:es:v2";
+let nombresES = { moves: {}, abilities: {}, items: {}, locations: {} };
+const moveEs    = n => nombresES.moves[n]     || cap(n.replace(/-/g, " "));
+const abilityEs = n => nombresES.abilities[n] || cap(n.replace(/-/g, " "));
+const itemEs    = n => nombresES.items[n]     || prettyName(n);
+// Los encuentros dan un ÁREA («viridian-forest-area», «mt-moon-1f») y el
+// nombre traducido es el del LUGAR: se busca el prefijo conocido más largo y se
+// conserva lo que sobre (la planta), quitando el «area» genérico.
+function locationEs(area) {
+  const p = area.split("-");
+  for (let i = p.length; i > 0; i--) {
+    const es = nombresES.locations[p.slice(0, i).join("-")];
+    if (!es) continue;
+    const resto = p.slice(i).filter(x => x !== "area").join("-");
+    return resto ? `${es} (${prettyName(resto)})` : es;
+  }
+  return prettyName(area);
+}
+const nombresListos = (async () => {
+  try {
+    const entry = await idbGet(NOMBRES_KEY);
+    if (entry && Date.now() - entry.ts < CACHE_TTL) { nombresES = entry.data; return; }
+    const query = `query Nombres {
+      movename(where: {language_id: {_eq: 7}}) { name move { name } }
+      abilityname(where: {language_id: {_eq: 7}}) { name ability { name } }
+      itemname(where: {language_id: {_eq: 7}}) { name item { name } }
+      locationname(where: {language_id: {_eq: 7}}) { name location { name } }
+    }`;
+    const res = await fetch(GRAPHQL_URL, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { data } = await res.json();
+    if (!data?.movename?.length) throw new Error("0 filas");
+    nombresES = {
+      moves:     Object.fromEntries(data.movename.map(x => [x.move.name, x.name])),
+      abilities: Object.fromEntries(data.abilityname.map(x => [x.ability.name, x.name])),
+      items:     Object.fromEntries(data.itemname.map(x => [x.item.name, x.name])),
+      locations: Object.fromEntries(data.locationname.map(x => [x.location.name, x.name])),
+    };
+    idbSet(NOMBRES_KEY, { ts: Date.now(), data: nombresES });
+  } catch { /* se quedan los identificadores */ }
+})();
+
 // Un solo punto de entrada para /move (lo pedían por separado el modal y el
 // selector de movimientos del duelo, con el mismo fetch duplicado).
 async function fetchMove(name) {
@@ -901,13 +1033,30 @@ async function fetchMove(name) {
   return data;
 }
 
+// Adelanta los datos de los dos vecinos cuando el usuario se detiene, para que
+// el siguiente paso de la cruceta sea instantáneo. Respeta el ahorro de datos.
+function prefetchNeighbours(seq) {
+  if (navigator.connection?.saveData) return;
+  setTimeout(() => {
+    if (seq !== detailRequestSeq) return;
+    [1, -1].forEach(d => {
+      const v = state.filtered[state.current + d];
+      if (v) fetchPokemonByName(v.id).catch(() => {});
+    });
+  }, 900);
+}
+
 async function loadCenterDetail() {
   const cur = state.filtered[state.current];
   if (!cur) return;
   const seq = ++detailRequestSeq;
 
-  cardWrapper.classList.add("fading");
-  cardLoading.classList.remove("hidden");
+  // Solo se atenúa la ficha si la carga se alarga: desde caché tarda unos
+  // milisegundos y el fundido se percibía como un parpadeo en cada paso.
+  const aviso = setTimeout(() => {
+    cardWrapper.classList.add("fading");
+    cardLoading.classList.remove("hidden");
+  }, 140);
 
   try {
     // 1. Pokémon endpoint (cached)
@@ -950,7 +1099,9 @@ async function loadCenterDetail() {
 
     if (seq !== detailRequestSeq) return;
 
-    // 3. Render base data
+    // 3. Render base data (con un tope, para no retener la ficha por los nombres)
+    await Promise.race([nombresListos, new Promise(res => setTimeout(res, 1500))]);
+    if (seq !== detailRequestSeq) return;
     renderAll(data, species);
     pdexRecordRecent(cur.id);
     pdexIndexStats(data);   // opportunistically cache stats for the stat-range filter
@@ -964,6 +1115,7 @@ async function loadCenterDetail() {
 
     // 5. Lazy load locations (for the BASE species id)
     loadLocations(cur.id, seq);
+    prefetchNeighbours(seq);
 
   } catch {
     // Antes se tragaba el error: la ficha se quedaba con los datos del Pokémon
@@ -973,6 +1125,7 @@ async function loadCenterDetail() {
       pokeDescription.textContent = "No se pudieron cargar los datos de este Pokémon.";
     }
   } finally {
+    clearTimeout(aviso);
     if (seq === detailRequestSeq) {
       cardLoading.classList.add("hidden");
       cardWrapper.classList.remove("fading");
@@ -990,14 +1143,18 @@ function renderAll(data, species) {
   const primaryType = types[0].type.name;
   setAccent(primaryType);
 
-  stageNum.textContent   = `#${padId(data.id)}`;
-  stageName.textContent  = data.name.toUpperCase();
+  // El número es el de la especie: las formas llevan ids internos (10033…)
+  const cur = state.filtered[state.current];
+  stageNum.textContent   = `#${padId(state.currentVariety && cur ? cur.id : data.id)}`;
+  setStageName(data.name);
   stageGenus.textContent = species.genus || "Pokémon";
   renderTypeBadges(stageTypes, types);
 
-  $("pokeNumber").textContent = `#${padId(data.id)}`;
-  $("pokeName").textContent   = data.name.toUpperCase();
-  $("pokeGenus").textContent  = species.genus || "Pokémon";
+  const centro = stage.querySelector(".stage-item.pos-c img");
+  if (centro && centro.dataset.sprite !== String(data.id)) {
+    centro.dataset.sprite = data.id;
+    applySprite(centro, data.id, { shiny: state.shinyMode, animated: state.animatedMode });
+  }
 
   const img = $("pokemonSprite");
   img.onerror = null;
@@ -1009,7 +1166,6 @@ function renderAll(data, species) {
   $("pokeWeight").textContent = `${(data.weight / 10).toFixed(1)} kg`;
   $("pokeExp").textContent    = data.base_experience ?? "—";
 
-  renderTypeBadges($("typesRow"), types);
   renderGenNote(data, types);
   renderDescription(species.flavors || []);
   renderAbilities(data.abilities);
@@ -1109,7 +1265,7 @@ function renderTypeBadges(container, types) {
   types.forEach(t => {
     const s = document.createElement("span");
     s.className = `type-badge type-${t.type.name}`;
-    s.textContent = t.type.name.toUpperCase();
+    s.textContent = tipoEs(t.type.name);
     container.appendChild(s);
   });
 }
@@ -1122,7 +1278,7 @@ function renderAbilities(abilities) {
     const s = document.createElement("button");
     s.type = "button";
     s.className = "ability-tag" + (a.is_hidden ? " hidden-ability" : "");
-    s.textContent = cap(a.ability.name.replace(/-/g, " "));
+    s.textContent = abilityEs(a.ability.name);
     s.dataset.name = a.ability.name;
     s.addEventListener("click", () => openAbilityModal(a.ability.name));
     list.appendChild(s);
@@ -1502,8 +1658,8 @@ function renderMovesetList(list) {
     s.className = "move-tag";
     s.dataset.name = mv.name;
     s.innerHTML = (moveset.method === "level-up" && mv.level > 0)
-      ? `<span class="move-lv">Nv.${mv.level}</span>${cap(mv.name.replace(/-/g, " "))}`
-      : cap(mv.name.replace(/-/g, " "));
+      ? `<span class="move-lv">Nv.${mv.level}</span>${moveEs(mv.name)}`
+      : moveEs(mv.name);
     s.addEventListener("click", () => openMoveModal(mv.name));
     frag.appendChild(s);
   });
@@ -1614,7 +1770,7 @@ function buildEvolutionTree(node, currentId) {
     poke.setAttribute("aria-label", "Ir a " + node.species.name);
   }
   poke.innerHTML = `
-    <img src="${spriteFor(id)}" alt="${node.species.name}" loading="lazy"
+    <img crossorigin="anonymous" data-fit src="${spriteFor(id)}" alt="${node.species.name}" loading="lazy"
          onerror="this.style.opacity='0.2'"/>
     <span class="evo-name">${node.species.name}</span>
     <span class="evo-num">#${padId(id)}</span>`;
@@ -1653,13 +1809,13 @@ function parseEvolutionMethod(d) {
   const conSprite = (nombre, prefijo = "") =>
     `<span class="evo-item">${prefijo}` +
     `<img src="${ITEM_SPRITE(nombre)}" alt="" loading="lazy"/>` +
-    `${prettyName(nombre)}</span>`;
+    `${itemEs(nombre)}</span>`;
   const parts = [];
   if (d.min_level)   parts.push(`Nv. ${d.min_level}`);
   if (d.item)        parts.push(conSprite(d.item.name));
   if (d.held_item)   parts.push(conSprite(d.held_item.name, "c/"));
-  if (d.known_move)  parts.push("sabe " + prettyName(d.known_move.name));
-  if (d.location)    parts.push("en " + prettyName(d.location.name));
+  if (d.known_move)  parts.push("sabe " + moveEs(d.known_move.name));
+  if (d.location)    parts.push("en " + locationEs(d.location.name));
   if (d.min_happiness) parts.push("Felicidad");
   if (d.min_affection) parts.push("Afecto");
   if (d.min_beauty)    parts.push("Belleza");
@@ -1707,7 +1863,7 @@ function renderLocations(arr) {
     row.className = "loc-row";
     const versions = [...new Set(entry.version_details.map(v => v.version.name))];
     row.innerHTML = `
-      <span class="loc-name">${prettyName(entry.location_area.name)}</span>
+      <span class="loc-name">${locationEs(entry.location_area.name)}</span>
       <span class="loc-versions">
         ${versions.slice(0, 4).map(v => `<span class="loc-ver">${prettyVersion(v)}</span>`).join("")}
       </span>`;
@@ -1752,6 +1908,7 @@ async function loadVariety(name) {
   cardLoading.classList.remove("hidden");
   try {
     const data = await fetchPokemonByName(name);
+    if (state.currentVariety !== name) return;   // ya se navegó a otro Pokémon
     const cur  = state.filtered[state.current];
     // Las formas comparten especie; si por lo que sea no está cacheada,
     // renderAll reventaría al leer species.genus.
@@ -1877,7 +2034,7 @@ async function openMoveModal(moveName) {
   modalContent.innerHTML = `
     <div class="modal-title">${displayName}</div>
     <div class="modal-meta-row">
-      <span class="type-badge type-${data.type.name}">${data.type.name.toUpperCase()}</span>
+      <span class="type-badge type-${data.type.name}">${tipoEs(data.type.name)}</span>
       <span class="modal-cat cat-${cat}">${cat === "physical" ? "FÍSICO" : cat === "special" ? "ESPECIAL" : "ESTADO"}</span>
     </div>
     <div class="modal-stats-row">
@@ -2017,13 +2174,11 @@ function stopMusic() {
 }
 function toggleMusic() {
   state.musicOn = !state.musicOn;
-  musicBtn.classList.toggle("active", state.musicOn);
-  musicBtn.classList.toggle("music-on", state.musicOn);
-  musicLabel.textContent = state.musicOn ? "ON" : "OFF";
+  $("musicBtn").classList.toggle("on", state.musicOn);
+  $("musicLabel").textContent = state.musicOn ? "ON" : "OFF";
   if (state.musicOn) startMusic();
   else stopMusic();
 }
-musicBtn.addEventListener("click", toggleMusic);
 
 // ════════════════════════════════════════════════════════
 //  PERSONAL  DEX   (favoritos · capturados · notas · historial)
@@ -2082,11 +2237,11 @@ async function ensureDexMembers() {
       raw = entry.data;
     } else {
       const query = `query DexMembers {
-        pokemon_v2_pokemondexnumber(
-          where: {pokemon_v2_pokedex: {is_main_series: {_eq: true}},
+        pokemondexnumber(
+          where: {pokedex: {is_main_series: {_eq: true}},
                   pokemon_species_id: {_lte: 1025}}
         ) { pokedex_id pokemon_species_id }
-        pokemon_v2_pokedex(where: {is_main_series: {_eq: true}}) { id name }
+        pokedex(where: {is_main_series: {_eq: true}}) { id name }
       }`;
       const res  = await fetch(GRAPHQL_URL, { method:"POST",
         headers:{"Content-Type":"application/json"}, body: JSON.stringify({ query }) });
@@ -2094,9 +2249,9 @@ async function ensureDexMembers() {
       const json = await res.json();
       if (json.errors) throw new Error("GraphQL");
       const idToName = {};
-      (json.data?.pokemon_v2_pokedex || []).forEach(d => { idToName[d.id] = d.name; });
+      (json.data?.pokedex || []).forEach(d => { idToName[d.id] = d.name; });
       raw = {};
-      (json.data?.pokemon_v2_pokemondexnumber || []).forEach(n => {
+      (json.data?.pokemondexnumber || []).forEach(n => {
         const name = idToName[n.pokedex_id];
         if (name) (raw[name] ||= []).push(n.pokemon_species_id);
       });
@@ -2181,14 +2336,13 @@ function pdexIndexStats(data) {
 // Antes eran 1025 peticiones REST con 24 workers en paralelo y sin reintentos:
 // cualquier fallo dejaba huecos en statIndex que el filtro descartaba en
 // silencio, y esa ráfaga contradice la fair-use policy de PokéAPI.
-const GRAPHQL_URL     = "https://beta.pokeapi.co/graphql/v1beta";
 const STATS_CACHE_KEY = "stats:all:v1";
 
 async function fetchAllStatsGraphQL() {
   const query = `query AllStats {
-    pokemon_v2_pokemon(where: {id: {_lte: 1025}}, order_by: {id: asc}, limit: 2000) {
+    pokemon(where: {id: {_lte: 1025}}, order_by: {id: asc}, limit: 2000) {
       id
-      pokemon_v2_pokemonstats { base_stat pokemon_v2_stat { name } }
+      pokemonstats { base_stat stat { name } }
     }
   }`;
   const res = await fetch(GRAPHQL_URL, {
@@ -2199,7 +2353,7 @@ async function fetchAllStatsGraphQL() {
   if (!res.ok) throw new Error(`GraphQL HTTP ${res.status}`);
   const json = await res.json();
   if (json.errors) throw new Error("GraphQL: " + (json.errors[0]?.message || "error"));
-  const rows = json.data?.pokemon_v2_pokemon || [];
+  const rows = json.data?.pokemon || [];
   if (rows.length === 0) throw new Error("GraphQL devolvió 0 filas");
   return rows;
 }
@@ -2245,7 +2399,7 @@ async function pdexLoadAllStats() {
     setBar(70);
     rows.forEach(row => {
       const rec = {};
-      row.pokemon_v2_pokemonstats.forEach(s => { rec[s.pokemon_v2_stat.name] = s.base_stat; });
+      row.pokemonstats.forEach(s => { rec[s.stat.name] = s.base_stat; });
       rec.bst = STAT_ORDER.reduce((t, k) => t + (rec[k] || 0), 0);
       state.statIndex[row.id] = rec;
     });
@@ -2361,7 +2515,7 @@ function pdexRenderRecent() {
     const row = document.createElement("button");
     row.className = "recent-item";
     row.innerHTML = `
-      <img src="${spriteFor(id)}" alt="" loading="lazy"/>
+      <img crossorigin="anonymous" data-fit src="${spriteFor(id)}" alt="" loading="lazy"/>
       <span class="ri-num">#${padId(id)}</span>
       <span class="ri-name">${cap(name)}</span>
       ${PDEX.caught.has(id) ? '<span class="ri-tag">◉</span>' : ''}
@@ -2378,20 +2532,10 @@ function pdexToggleView() { pdexUI.listView = !pdexUI.listView; pdexApplyViewMod
 function pdexApplyViewMode() {
   const chip = $("chipView");
   if (chip) chip.classList.toggle("on", pdexUI.listView);
-  const stageSection = document.querySelector(".stage-section");
   const compact = $("compactList");
-  if (pdexUI.listView) {
-    if (stageSection) stageSection.classList.add("hidden");
-    pagination.classList.add("hidden");
-    cardWrapper.classList.add("hidden");
-    compact.classList.remove("hidden");
-    pdexRenderCompact();
-  } else {
-    if (stageSection) stageSection.classList.remove("hidden");
-    pagination.classList.remove("hidden");
-    cardWrapper.classList.remove("hidden");
-    compact.classList.add("hidden");
-  }
+  dexEl.classList.toggle("hidden", pdexUI.listView);
+  compact.classList.toggle("hidden", !pdexUI.listView);
+  if (pdexUI.listView) pdexRenderCompact();
 }
 function pdexRenderCompact() {
   const compact = $("compactList");
@@ -2403,7 +2547,7 @@ function pdexRenderCompact() {
     row.className = "cl-row" + (i === state.current ? " current" : "");
     row.dataset.id = p.id;
     row.innerHTML = `
-      <img class="cl-sprite" src="${spriteFor(p.id)}" alt="" loading="lazy"/>
+      <img class="cl-sprite" crossorigin="anonymous" data-fit src="${spriteFor(p.id)}" alt="" loading="lazy"/>
       <span class="cl-num">#${padId(p.id)}</span>
       <span class="cl-name">${cap(p.name)}</span>
       <span class="cl-flags">
@@ -2434,6 +2578,52 @@ function pdexRefreshCompactRow(id) {
   row.querySelector(".cl-caught").classList.toggle("on", PDEX.caught.has(id));
   row.querySelector(".cl-fav").classList.toggle("on", PDEX.favs.has(id));
 }
+// ── teclado azul: secciones de la ficha ──────────────────
+// La sección elegida se conserva al cambiar de Pokémon: así se pueden comparar
+// las stats de varios sin volver a buscarlas en cada uno.
+function showPanel(name, conScroll = false) {
+  document.querySelectorAll(".dex-key").forEach(k => {
+    const on = k.dataset.panel === name;
+    k.classList.toggle("active", on);
+    k.setAttribute("aria-selected", String(on));
+  });
+  document.querySelectorAll(".data-panel").forEach(p =>
+    p.classList.toggle("hidden", p.id !== "panel-" + name));
+  if (!conScroll) return;
+  const card = $("pokedexCard");
+  card.scrollTop = 0;                               // escritorio: scroll interno
+  const teclas = document.querySelector(".dex-keys");
+  const tope   = document.querySelector(".dex-header").offsetHeight;
+  // En móvil el teclado queda pegado arriba; si ya se había pasado de largo,
+  // la sección nueva empezaría a medias.
+  if (cardWrapper.getBoundingClientRect().top < tope + teclas.offsetHeight) {
+    window.scrollTo({ top: scrollY + cardWrapper.getBoundingClientRect().top - tope - teclas.offsetHeight - 8 });
+  }
+}
+
+// ── voz de la Pokédex ────────────────────────────────────
+// Como en la serie: lee la entrada en voz alta. Usa la voz del sistema, así
+// que funciona sin red y sin descargar nada.
+function stopSpeaking() {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  $("speakBtn").classList.remove("on");
+  bigLight.classList.remove("hablando");
+}
+function toggleSpeaking() {
+  if (!("speechSynthesis" in window)) { toast("Este navegador no tiene voz disponible."); return; }
+  if ($("speakBtn").classList.contains("on")) { stopSpeaking(); return; }
+  const u = new SpeechSynthesisUtterance(
+    `${stageName.textContent.toLowerCase()}. ${stageGenus.textContent}. ${pokeDescription.textContent}`);
+  u.lang  = "es-ES";
+  u.voice = speechSynthesis.getVoices().find(v => v.lang.startsWith("es")) || null;
+  u.pitch = 0.85;
+  u.onend = u.onerror = stopSpeaking;
+  $("speakBtn").classList.add("on");
+  bigLight.classList.add("hablando");
+  speechSynthesis.speak(u);
+}
+
 // ── panel de ayuda (atajos) ──────────────────────────────
 function pdexToggleHelp() {
   const ov = $("helpOverlay"); if (!ov) return;
@@ -2455,10 +2645,10 @@ function pdexBuildControls() {
       <div class="pdex-chips">
         <button class="filter-chip" id="chipFav" title="Ver solo favoritos">★ Favoritos</button>
         <button class="filter-chip" id="chipCaught" title="Ver solo capturados">◉ Capturados</button>
-        <button class="filter-chip" id="chipStats" title="Filtro por estadísticas">📊 Stats</button>
-        <button class="filter-chip" id="chipView" title="Vista de lista compacta (L)">☰ Lista</button>
+        <button class="filter-chip" id="chipStats" title="Filtro por estadísticas">Estadísticas</button>
         <button class="filter-chip" id="chipData" title="Exportar / importar tu Pokédex">⇄ Datos</button>
         <button class="filter-chip" id="chipHelp" title="Atajos de teclado (?)">? Ayuda</button>
+        <button class="filter-chip" id="musicBtn" title="Música ambiente (M)">♪ Música: <span id="musicLabel">OFF</span></button>
       </div>
     </div>
     <div class="gen-mode" id="genMode" role="group" aria-label="Criterio de región">
@@ -2516,7 +2706,7 @@ function pdexBuildControls() {
   panel.classList.add("stats-locked");
   panel.innerHTML = `
     <div class="sfp-head">
-      <span class="sfp-title">📊 FILTRO POR ESTADÍSTICAS</span>
+      <span class="sfp-title">FILTRO POR ESTADÍSTICAS</span>
       <div class="sfp-presets">
         <button class="sfp-preset" data-preset="fast">⚡ Más rápidos</button>
         <button class="sfp-preset" data-preset="strong">💪 Más fuertes</button>
@@ -2542,21 +2732,15 @@ function pdexBuildControls() {
     </div>`;
 
   // recent panel + toggle button
-  const recentBtn = document.createElement("button");
-  recentBtn.className = "recent-fab";
-  recentBtn.id = "recentFab";
-  recentBtn.innerHTML = `🕘 <span class="recent-badge" id="recentBadge">0</span>`;
-  recentBtn.title = "Vistos recientemente";
   const recentPanel = document.createElement("aside");
   recentPanel.className = "recent-panel";
   recentPanel.id = "recentPanel";
   recentPanel.innerHTML = `
     <div class="recent-head">
-      <span>🕘 VISTOS RECIENTEMENTE</span>
-      <button class="recent-close" id="recentClose">✕</button>
+      <span>VISTOS RECIENTEMENTE</span>
+      <button class="recent-close" id="recentClose" aria-label="Cerrar">✕</button>
     </div>
     <div class="recent-list" id="recentList"></div>`;
-  document.querySelector(".app-root").appendChild(recentBtn);
   document.querySelector(".app-root").appendChild(recentPanel);
 
   // panel de datos (exportar / importar)
@@ -2607,28 +2791,6 @@ function pdexBuildControls() {
     </div>`;
   document.body.appendChild(help);
 
-  // stage tools: favorito + capturado
-  const tools = document.querySelector(".stage-tools");
-  if (tools) {
-    const favBtn = document.createElement("button");
-    favBtn.className = "stage-tool"; favBtn.id = "favBtn";
-    favBtn.title = "Favorito (F)";
-    favBtn.innerHTML = `<span class="st-icon">★</span><span class="st-label">FAV</span>`;
-    favBtn.addEventListener("click", pdexToggleFav);
-    const linkBtn = document.createElement("button");
-    linkBtn.className = "stage-tool"; linkBtn.id = "linkBtn";
-    linkBtn.title = "Copiar enlace a este Pokémon";
-    linkBtn.innerHTML = `<span class="st-icon">🔗</span><span class="st-label">ENLACE</span>`;
-    linkBtn.addEventListener("click", copyShareLink);
-    tools.appendChild(linkBtn);
-    const caughtBtn = document.createElement("button");
-    caughtBtn.className = "stage-tool"; caughtBtn.id = "caughtBtn";
-    caughtBtn.title = "Capturado (G)";
-    caughtBtn.innerHTML = `<span class="st-icon">◉</span><span class="st-label">TENGO</span>`;
-    caughtBtn.addEventListener("click", pdexToggleCaught);
-    tools.appendChild(favBtn);
-    tools.appendChild(caughtBtn);
-  }
 }
 function pdexSyncGenTabs() {
   const val = state.region;
@@ -2687,6 +2849,23 @@ function pdexBindControls() {
   document.querySelectorAll(".gm-btn").forEach(b =>
     b.addEventListener("click", () => pdexSetRegionMode(b.dataset.rmode)));
   $("chipView").addEventListener("click", pdexToggleView);
+  $("musicBtn").addEventListener("click", toggleMusic);
+  $("favBtn").addEventListener("click", pdexToggleFav);
+  $("caughtBtn").addEventListener("click", pdexToggleCaught);
+  $("linkBtn").addEventListener("click", copyShareLink);
+  $("paletteBtn").addEventListener("click", togglePalette);
+  $("filterToggle").addEventListener("click", () => {
+    const cerrado = $("filterDrawer").classList.toggle("hidden");
+    $("filterToggle").setAttribute("aria-expanded", String(!cerrado));
+    $("filterToggle").classList.toggle("on", !cerrado);
+  });
+  $("clearFilters").addEventListener("click", () => {
+    resetFilterControls();
+    applyFilters({ resetIndex: true });
+  });
+  document.querySelectorAll(".dex-key").forEach(k =>
+    k.addEventListener("click", () => { haptic(); showPanel(k.dataset.panel, true); }));
+  $("speakBtn").addEventListener("click", toggleSpeaking);
   $("chipHelp").addEventListener("click", pdexToggleHelp);
   $("chipData").addEventListener("click", () => {
     const ov = $("dataOverlay");
@@ -3093,17 +3272,17 @@ async function nuzEnsureVersions() {
     if (entry && Date.now() - entry.ts < CACHE_TTL) rows = entry.data;
     else {
       const query = `query Versions {
-        pokemon_v2_version(order_by: {id: asc}) {
+        version(order_by: {id: asc}) {
           name
-          pokemon_v2_encounters_aggregate { aggregate { count } }
+          encounters_aggregate { aggregate { count } }
         }
       }`;
       const res  = await fetch(GRAPHQL_URL, { method:"POST",
         headers:{"Content-Type":"application/json"}, body: JSON.stringify({ query }) });
       const json = await res.json();
       if (json.errors) throw new Error("GraphQL");
-      rows = (json.data?.pokemon_v2_version || [])
-        .filter(v => v.pokemon_v2_encounters_aggregate.aggregate.count > 0)
+      rows = (json.data?.version || [])
+        .filter(v => v.encounters_aggregate.aggregate.count > 0)
         .map(v => v.name);
       if (!rows.length) throw new Error("0 versiones");
       idbSet(KEY, { ts: Date.now(), data: rows });
@@ -3124,12 +3303,12 @@ async function nuzEnsurePool(version) {
       pool = entry.data;
     } else {
       const query = `query Pool {
-        pokemon_v2_encounter(
-          where: {pokemon_v2_version: {name: {_eq: "${version}"}}},
+        encounter(
+          where: {version: {name: {_eq: "${version}"}}},
           distinct_on: [pokemon_id, location_area_id]
         ) {
           pokemon_id
-          pokemon_v2_locationarea { pokemon_v2_location { name } }
+          locationarea { location { name } }
         }
       }`;
       const res  = await fetch(GRAPHQL_URL, { method:"POST",
@@ -3137,8 +3316,8 @@ async function nuzEnsurePool(version) {
       const json = await res.json();
       if (json.errors) throw new Error("GraphQL");
       const byLoc = {};
-      (json.data?.pokemon_v2_encounter || []).forEach(r => {
-        const loc = r.pokemon_v2_locationarea?.pokemon_v2_location?.name;
+      (json.data?.encounter || []).forEach(r => {
+        const loc = r.locationarea?.location?.name;
         if (!loc) return;
         // Las formas alternativas pasan de 1025; nos quedamos con la Pokédex Nacional
         if (r.pokemon_id > 1025) return;
@@ -3356,8 +3535,8 @@ function nuzRenderTimeline() {
         return `
           <div class="nz-log-row">
             <span class="nz-log-icon">${m.icon}</span>
-            ${e.id ? `<img src="${spriteFor(e.id)}" alt="" loading="lazy"/>` : '<span class="nz-log-gap"></span>'}
-            <span class="nz-log-txt">${quien ? `<b>${quien}</b> ` : ""}${m.txt} ${prettyName(e.zona)}</span>
+            ${e.id ? `<img crossorigin="anonymous" data-fit src="${spriteFor(e.id)}" alt="" loading="lazy"/>` : '<span class="nz-log-gap"></span>'}
+            <span class="nz-log-txt">${quien ? `<b>${quien}</b> ` : ""}${m.txt} ${locationEs(e.zona)}</span>
             <span class="nz-log-time">${nuzTiempoRelativo(e.t)}</span>
           </div>`;
       }).join("")}
@@ -3431,10 +3610,10 @@ function nuzRenderPanels(run) {
     const p = state.allPokemon.find(x => x.id === e.id);
     return `
       <button class="nz-card" data-id="${e.id}" title="Ver ficha de ${p ? p.name : e.id}">
-        <img src="${spriteFor(e.id)}" alt="" loading="lazy"/>
+        <img crossorigin="anonymous" data-fit src="${spriteFor(e.id)}" alt="" loading="lazy"/>
         <span class="nz-card-nick">${e.nick ? e.nick : (p ? cap(p.name) : "#" + e.id)}</span>
         ${e.nick && p ? `<span class="nz-card-sp">${cap(p.name)}</span>` : ""}
-        <span class="nz-card-zone">${prettyName(zona)}</span>
+        <span class="nz-card-zone">${locationEs(zona)}</span>
       </button>`;
   };
 
@@ -3492,7 +3671,7 @@ function nuzRenderRow(zona, especies, entry) {
   row.className = "nuz-row" + (entry ? ` has-entry st-${entry.status}` : "");
   row.dataset.zona = zona;
 
-  const nombreZona = prettyName(zona.replace(/^[a-z]+-(route-)/, "Ruta "));
+  const nombreZona = nombresES.locations[zona] || prettyName(zona.replace(/^[a-z]+-(route-)/, "Ruta "));
   const usados = nuzState.rules.dupes ? nuzUsedSpecies(zona) : new Set();
   const libres = especies.filter(id => !usados.has(id));
   const dupBloqueado = nuzState.rules.dupes && libres.length === 0;
@@ -3540,7 +3719,7 @@ function nuzRenderRow(zona, especies, entry) {
         <button class="nz-pool" type="button">${especies.length} especies ▾</button>
       </div>
       <div class="nuz-mon">
-        <img src="${spriteFor(entry.id)}" alt="" loading="lazy"/>
+        <img crossorigin="anonymous" data-fit src="${spriteFor(entry.id)}" alt="" loading="lazy"/>
         <div class="nz-mon-text">
           <span class="nz-mon-name">${p ? cap(p.name) : "#" + entry.id}</span>
           <input class="nz-nick" placeholder="Apodo…" maxlength="24" value="${(entry.nick || "").replace(/"/g, "&quot;")}"/>
@@ -3586,7 +3765,7 @@ function nuzRenderRow(zona, especies, entry) {
           const dup = usados.has(id);
           return `<button class="nz-cand${dup ? " dup" : ""}" data-id="${id}"
                      title="${dup ? "Ya capturado en otra zona" : "Elegir este"}">
-                    <img src="${spriteFor(id)}" alt="" loading="lazy"/>
+                    <img crossorigin="anonymous" data-fit src="${spriteFor(id)}" alt="" loading="lazy"/>
                     <span>${q ? cap(q.name) : "#" + id}</span>
                   </button>`;
         }).join("");
@@ -3791,18 +3970,8 @@ function buildSpriteGallery() {
   $("galleryClose").addEventListener("click", () => closeDialog(ov));
   ov.addEventListener("click", e => { if (e.target === ov) closeDialog(ov); });
 
-  // El sprite de la ficha abre la galería (con teclado también)
-  const img = $("pokemonSprite");
-  if (img) {
-    img.tabIndex = 0;
-    img.setAttribute("role", "button");
-    img.title = "Ver todos los sprites de este Pokémon";
-    img.setAttribute("aria-label", "Ver todos los sprites de este Pokémon");
-    img.addEventListener("click", openSpriteGallery);
-    img.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSpriteGallery(); }
-    });
-  }
+  // El dibujo de la ficha abre la galería
+  $("artBtn").addEventListener("click", openSpriteGallery);
 }
 
 // ════════════════════════════════════════════════════════
@@ -3837,15 +4006,15 @@ async function ensureItemIndex() {
     } else {
       // Categorías útiles + todas las bayas, en una sola consulta
       const query = `query Items {
-        pokemon_v2_item(
+        item(
           where: {_or: [
-            {pokemon_v2_itemcategory: {name: {_in: ${JSON.stringify(ITEM_CATEGORIES)}}}},
+            {itemcategory: {name: {_in: ${JSON.stringify(ITEM_CATEGORIES)}}}},
             {name: {_like: "%-berry"}}
           ]},
           order_by: {name: asc}
         ) {
           name
-          pokemon_v2_itemnames(where: {language_id: {_eq: 7}}) { name }
+          itemnames(where: {language_id: {_eq: 7}}) { name }
         }
       }`;
       const res  = await fetch(GRAPHQL_URL, { method:"POST",
@@ -3853,9 +4022,9 @@ async function ensureItemIndex() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.errors) throw new Error("GraphQL");
-      filas = (json.data?.pokemon_v2_item || []).map(i => ({
+      filas = (json.data?.item || []).map(i => ({
         name: i.name,
-        es:   i.pokemon_v2_itemnames?.[0]?.name || null,
+        es:   i.itemnames?.[0]?.name || null,
       }));
       if (filas.length === 0) throw new Error("0 objetos");
       idbSet(ITEMS_KEY, { ts: Date.now(), data: filas });
@@ -3922,14 +4091,16 @@ function paletteSearch(q) {
     if (s >= 0) scored.push({ ...a, s: s + 30 });
   });
   (paletteIndex.moves || []).forEach(n => {
-    const s = fuzzyScore(q, n);
+    const es = moveEs(n);
+    const s = Math.max(fuzzyScore(q, n), fuzzyScore(q, es));
     if (s >= 0) scored.push({ s, grupo:"Movimiento", icono:"⚔",
-      texto: prettyName(n), run: () => openMoveModal(n) });
+      texto: es, sub: es === prettyName(n) ? "" : prettyName(n), run: () => openMoveModal(n) });
   });
   (paletteIndex.abilities || []).forEach(n => {
-    const s = fuzzyScore(q, n);
+    const es = abilityEs(n);
+    const s = Math.max(fuzzyScore(q, n), fuzzyScore(q, es));
     if (s >= 0) scored.push({ s, grupo:"Habilidad", icono:"✧",
-      texto: prettyName(n), run: () => openAbilityModal(n) });
+      texto: es, sub: es === prettyName(n) ? "" : prettyName(n), run: () => openAbilityModal(n) });
   });
   (paletteIndex.items || []).forEach(it => {
     // Se busca por los dos nombres y manda el que mejor case
@@ -3954,7 +4125,7 @@ function renderPalette() {
   list.innerHTML = paletteResults.map((r, i) => `
     <button class="pal-row${i === paletteSel ? " sel" : ""}" data-i="${i}">
       ${r.grupo === "Pokémon"
-        ? `<img class="pal-sprite" src="${spriteFor(r.id)}" alt="" loading="lazy"/>`
+        ? `<img class="pal-sprite" crossorigin="anonymous" data-fit src="${spriteFor(r.id)}" alt="" loading="lazy"/>`
         : r.sprite
         ? `<img class="pal-sprite pal-item" src="${r.sprite}" alt="" loading="lazy"/>`
         : `<span class="pal-icon">${r.icono || "•"}</span>`}
@@ -4061,6 +4232,103 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   });
 }
 
+// ════════════════════════════════════════════════════════
+//  ARRANQUE
+//  Tapa cerrada → se enciende → carga → se abre. No es un temporizador
+//  decorativo: el visor espera al catálogo de verdad. Se puede saltar tocando,
+//  y en la misma sesión solo se repite en versión corta.
+// ════════════════════════════════════════════════════════
+(async function boot() {
+  const el = $("boot");
+  if (!el) return;
+  const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let corto = reducido;
+  try {
+    corto = corto || sessionStorage.getItem("pdex_boot") === "1";
+    sessionStorage.setItem("pdex_boot", "1");
+  } catch { /* modo privado: arranque completo */ }
+
+  let saltar;
+  const salto = new Promise(res => { saltar = res; });
+  el.addEventListener("pointerdown", saltar);
+  document.addEventListener("keydown", saltar, { once: true });
+  const pausa = ms => Promise.race([salto, new Promise(res => setTimeout(res, corto ? ms / 5 : ms))]);
+  const paso  = (texto, pct) => { $("bootLine").textContent = texto; $("bootBar").style.width = pct + "%"; };
+
+  await pausa(300);
+  el.dataset.fase = "encendido";
+  paso("ENCENDIENDO", 15);
+  await pausa(550);
+  paso("ENLAZANDO CON POKÉAPI", 45);
+  await pausa(350);
+  // Con mala conexión no se secuestra la pantalla: a los 6 s se abre igual y
+  // la app enseña su propio estado de carga o de error.
+  const ok = await Promise.race([catalogReady, salto.then(() => null),
+                                 new Promise(res => setTimeout(() => res(null), 6000))]);
+  paso(ok ? `${state.allPokemon.length} ENTRADAS LISTAS` : ok === false ? "SIN CONEXIÓN" : "ABRIENDO", 100);
+  await pausa(480);
+  el.dataset.fase = "abierto";
+  document.body.classList.add("recien-abierta");
+  // setTimeout y no transitionend: en una pestaña de fondo no hay transiciones
+  setTimeout(() => el.remove(), reducido ? 250 : 1000);
+  setTimeout(() => document.body.classList.remove("recien-abierta"), 1800);
+})();
+
+// ════════════════════════════════════════════════════════
+//  INSTALAR EN LA PANTALLA DE INICIO
+//  Chrome y Edge ofrecen su propio diálogo (beforeinstallprompt). Safari en
+//  iPhone no tiene ninguno, así que ahí se explican los pasos.
+// ════════════════════════════════════════════════════════
+(function setupInstall() {
+  const btn = $("installBtn");
+  const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (instalada) return;
+  const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+             || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const esMovil = esIOS || /Android/.test(navigator.userAgent);
+  let aviso = null;
+  if (esMovil) btn.classList.remove("hidden");
+
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    aviso = e;
+    btn.classList.remove("hidden");
+  });
+  window.addEventListener("appinstalled", () => {
+    btn.classList.add("hidden");
+    toast("Pokédex instalada ✓");
+  });
+
+  const ov = document.createElement("div");
+  ov.className = "help-overlay hidden";
+  ov.id = "installOverlay";
+  const pasos = esIOS
+    ? ["Abre esta página en <b>Safari</b>.",
+       "Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).",
+       "Elige <b>Añadir a pantalla de inicio</b> y confirma."]
+    : ["Abre el <b>menú ⋮</b> del navegador.",
+       "Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.",
+       "Confirma: aparecerá junto al resto de tus apps."];
+  ov.innerHTML = `
+    <div class="help-card" role="dialog" aria-modal="true" aria-label="Instalar la Pokédex">
+      <button class="help-close" id="installClose" aria-label="Cerrar">✕</button>
+      <h3 class="help-title">INSTALAR LA POKÉDEX</h3>
+      <img class="install-icon" src="icon-192.png" alt="" width="84" height="84"/>
+      <ol class="install-steps">${pasos.map(p => `<li>${p}</li>`).join("")}</ol>
+      <p class="data-desc">Se abre a pantalla completa y funciona sin conexión con lo que ya hayas visto.</p>
+    </div>`;
+  document.body.appendChild(ov);
+  $("installClose").addEventListener("click", () => closeDialog(ov));
+  ov.addEventListener("click", e => { if (e.target === ov) closeDialog(ov); });
+
+  btn.addEventListener("click", async () => {
+    if (!aviso) { openDialog(ov, $("installClose")); return; }
+    const e = aviso;
+    aviso = null;                    // el evento solo se puede usar una vez
+    e.prompt();
+    await e.userChoice.catch(() => {});
+  });
+})();
 
 // ════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════
@@ -4085,7 +4353,8 @@ async function switchMode(mode) {
     const el = document.getElementById(id);
     if (el) el.classList.toggle("hidden", m !== mode);
   });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  stopSpeaking();
+  window.scrollTo({ top: 0 });
   syncHash();
 
   // Lazy init — pero nunca antes de tener el catálogo cargado
@@ -4124,7 +4393,7 @@ function buildPicker(container, onSelect, opts = {}) {
     if (matches.length === 0) { dropdown.classList.add("hidden"); return; }
     dropdown.innerHTML = matches.map(p => `
       <div class="pkm-suggestion" data-id="${p.id}">
-        <img src="${spriteFor(p.id)}" alt="" loading="lazy"/>
+        <img crossorigin="anonymous" data-fit src="${spriteFor(p.id)}" alt="" loading="lazy"/>
         <div class="pkm-suggestion-text">
           <span class="pkm-suggestion-num">#${padId(p.id)}</span>
           <span class="pkm-suggestion-name">${p.name}</span>
@@ -4539,7 +4808,7 @@ function renderDuelPreview(side) {
     <img src="${officialArtFor(data.id)}" alt="${data.name}"/>
     <div class="duel-name">${data.name}</div>
     <div class="duel-types">
-      ${data.types.map(t => `<span class="type-badge type-${t.type.name}">${t.type.name.toUpperCase()}</span>`).join("")}
+      ${data.types.map(t => `<span class="type-badge type-${t.type.name}">${tipoEs(t.type.name)}</span>`).join("")}
     </div>`;
 }
 
@@ -4547,9 +4816,11 @@ async function populateDuelMoves(side, atk) {
   const sel = $("duelMove" + side);
   // Todos los movimientos que aprende, no solo los 30 primeros: en un
   // simulador de combate cortar la lista arbitrariamente no tiene sentido.
-  const names = [...new Set(atk.moves.map(m => m.move.name))].sort();
+  await nombresListos;
+  const names = [...new Set(atk.moves.map(m => m.move.name))]
+    .sort((a, b) => moveEs(a).localeCompare(moveEs(b), "es"));
   sel.innerHTML = '<option value="">— Selecciona movimiento —</option>' +
-    names.map(n => `<option value="${n}">${prettyName(n)}</option>`).join("");
+    names.map(n => `<option value="${n}">${moveEs(n)}</option>`).join("");
   $("duelAtkLabel" + side).textContent = `${atk.name.toUpperCase()} → ${duelState[side === "A" ? "B" : "A"]?.name?.toUpperCase() || "..."}`;
 }
 
@@ -4578,13 +4849,13 @@ async function ensureNatures() {
       rows = entry.data;
     } else {
       const query = `query Natures {
-        pokemon_v2_nature(order_by: {id: asc}) {
+        nature(order_by: {id: asc}) {
           name
-          pokemonV2StatByIncreasedStatId { name }
-          pokemon_v2_stat { name }
-          pokemonV2BerryflavorByLikesFlavorId { name }
-          pokemon_v2_berryflavor { name }
-          pokemon_v2_naturenames(where: {language_id: {_eq: 7}}) { name }
+          StatByIncreasedStatId { name }
+          stat { name }
+          BerryflavorByLikesFlavorId { name }
+          berryflavor { name }
+          naturenames(where: {language_id: {_eq: 7}}) { name }
         }
       }`;
       const res = await fetch(GRAPHQL_URL, {
@@ -4594,13 +4865,13 @@ async function ensureNatures() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.errors) throw new Error("GraphQL");
-      rows = (json.data?.pokemon_v2_nature || []).map(n => ({
+      rows = (json.data?.nature || []).map(n => ({
         name: n.name,
-        es:   n.pokemon_v2_naturenames?.[0]?.name || cap(n.name),
-        up:   n.pokemonV2StatByIncreasedStatId?.name || null,
-        down: n.pokemon_v2_stat?.name || null,
-        gusta:  n.pokemonV2BerryflavorByLikesFlavorId?.name || null,
-        odia:   n.pokemon_v2_berryflavor?.name || null,
+        es:   n.naturenames?.[0]?.name || cap(n.name),
+        up:   n.StatByIncreasedStatId?.name || null,
+        down: n.stat?.name || null,
+        gusta:  n.BerryflavorByLikesFlavorId?.name || null,
+        odia:   n.berryflavor?.name || null,
       }));
       if (rows.length === 0) throw new Error("0 filas");
       idbSet(NATURES_KEY, { ts: Date.now(), data: rows });
@@ -4834,7 +5105,7 @@ function renderBattleMatchup(A, B) {
       <div class="duel-matchup-row">
         <div class="duel-matchup-mult ${k}">${lbl}</div>
         <div class="duel-matchup-types-list">
-          ${buckets[k].map(t => `<span class="type-badge type-${t}">${t.toUpperCase()}</span>`).join("")}
+          ${buckets[k].map(t => `<span class="type-badge type-${t}">${tipoEs(t)}</span>`).join("")}
         </div>
       </div>`).join("") || '<div class="duel-matchup-row"><span style="opacity:0.4;font-size:11px">Sin movimientos STAB con ventaja clara</span></div>';
   }
@@ -4880,7 +5151,7 @@ function renderBattleAttack(side, atk, def, move) {
       <div class="das-headline">SIN DAÑO</div>
       <div class="das-meta">
         <span>${prettyName(move.name)}</span>
-        <span class="type-badge type-${r.moveType}">${r.moveType.toUpperCase()}</span>
+        <span class="type-badge type-${r.moveType}">${tipoEs(r.moveType)}</span>
         <span>Movimiento de estado</span>
         ${r.priority ? `<span>Prioridad ${r.priority > 0 ? "+" : ""}${r.priority}</span>` : ""}
       </div>`;
@@ -4890,7 +5161,7 @@ function renderBattleAttack(side, atk, def, move) {
     target.innerHTML = `
       <div class="das-headline">SIN EFECTO</div>
       <div class="das-meta">
-        <span class="type-badge type-${r.moveType}">${r.moveType.toUpperCase()}</span>
+        <span class="type-badge type-${r.moveType}">${tipoEs(r.moveType)}</span>
         <span>${prettyName(move.name)}</span>
         <span class="das-eff-none">${cap(def.name)} es inmune (×0)</span>
       </div>`;
@@ -4922,7 +5193,7 @@ function renderBattleAttack(side, atk, def, move) {
       <div class="das-bar-text">${r.minPct.toFixed(1)}% – ${r.maxPct.toFixed(1)}% del HP</div>
     </div>
     <div class="das-meta">
-      <span class="type-badge type-${r.moveType}">${r.moveType.toUpperCase()}</span>
+      <span class="type-badge type-${r.moveType}">${tipoEs(r.moveType)}</span>
       <span>${prettyName(move.name)}</span>
       <span>Pot. ${r.power}</span>
       <span>${r.cat === "physical" ? "Físico" : "Especial"}</span>
@@ -5101,10 +5372,10 @@ function renderTeamSlots() {
       slot.className = "team-slot filled";
       slot.innerHTML = `
         <button class="team-slot-remove" title="Quitar">✕</button>
-        <img src="${spriteFor(m.id)}" alt="${m.name}"/>
+        <img crossorigin="anonymous" data-fit src="${spriteFor(m.id)}" alt="${m.name}"/>
         <div class="team-slot-name">${m.name}</div>
         <div class="team-slot-types">
-          ${m.types.map(t => `<span class="type-badge type-${t.type.name}">${t.type.name.toUpperCase()}</span>`).join("")}
+          ${m.types.map(t => `<span class="type-badge type-${t.type.name}">${tipoEs(t.type.name)}</span>`).join("")}
         </div>`;
       slot.querySelector(".team-slot-remove").addEventListener("click", e => {
         e.stopPropagation();
@@ -5130,7 +5401,7 @@ function renderTeamAnalysis() {
 
   const members = teamState.members;
   const order  = ["hp","attack","defense","special-attack","special-defense","speed"];
-  const labels = ["HP","ATK","DEF","SP.ATK","SP.DEF","VEL"];
+  const labels = ["PS","ATQ","DEF","AT. ESP","DEF. ESP","VEL"];
 
   // Build per-member stat map
   const memberStats = members.map(m => Object.fromEntries(m.stats.map(s => [s.stat.name, s.base_stat])));
@@ -5234,7 +5505,7 @@ function renderTeamAnalysis() {
     <div class="tr-card">
       <div class="tr-label">${icon} ${label}</div>
       <div class="tr-pokemon">
-        <img src="${spriteFor(members[role.idx].id)}" alt=""/>
+        <img crossorigin="anonymous" data-fit src="${spriteFor(members[role.idx].id)}" alt=""/>
         <div>
           <div class="tr-pokemon-name">${members[role.idx].name}</div>
           <div class="tr-pokemon-val">${role.val}</div>
@@ -5243,16 +5514,16 @@ function renderTeamAnalysis() {
     </div>`;
   $("teamRoles").innerHTML = `
     ${roleCard("⚡", "MÁS RÁPIDO",      fastest)}
-    ${roleCard("⚔️", "MEJOR ATK FÍSICO", physAttacker)}
-    ${roleCard("✨", "MEJOR ATK ESPECIAL", specAttacker)}
-    ${roleCard("🛡️", "MEJOR TANQUE (HP+DEF+SP.DEF)", tank)}
+    ${roleCard("⚔️", "MEJOR ATAQUE FÍSICO", physAttacker)}
+    ${roleCard("✨", "MEJOR ATAQUE ESPECIAL", specAttacker)}
+    ${roleCard("🛡️", "MEJOR TANQUE (PS + DEFENSAS)", tank)}
     <div class="tr-card" style="grid-column: span 2;">
       <div class="tr-label">📊 ORDEN DE TURNOS POR VELOCIDAD</div>
       <div class="tr-tier">
         ${speedTier.map((s, i) => `
           <div class="tr-tier-row">
             <div style="display:flex;align-items:center;gap:8px">
-              <img src="${spriteFor(s.m.id)}" alt=""/>
+              <img crossorigin="anonymous" data-fit src="${spriteFor(s.m.id)}" alt=""/>
               <span class="name">${i+1}. ${s.m.name}</span>
             </div>
             <span class="val">${s.sp}</span>
@@ -5290,7 +5561,7 @@ function renderTeamAnalysis() {
           <div class="tdc-members">
             ${arr.map(({member, mult}) => `
               <div class="tdc-member ${mult === 4 ? "x4" : "x2"}" title="${cap(member.name)}: ×${mult}">
-                <img src="${spriteFor(member.id)}" alt="${member.name}"/>
+                <img crossorigin="anonymous" data-fit src="${spriteFor(member.id)}" alt="${member.name}"/>
                 <span class="tdc-mult">×${mult}</span>
               </div>`).join("")}
           </div>
@@ -5318,7 +5589,7 @@ function renderTeamAnalysis() {
         <span>${TYPE_LABELS_ES[t] || t.toUpperCase()}</span>
         <span class="toc-count">${arr.length}</span>
         <div class="toc-by">
-          ${arr.slice(0, 6).map(m => `<img src="${spriteFor(m.id)}" alt="${m.name}" title="${m.name}"/>`).join("")}
+          ${arr.slice(0, 6).map(m => `<img crossorigin="anonymous" data-fit src="${spriteFor(m.id)}" alt="${m.name}" title="${m.name}"/>`).join("")}
         </div>
       </div>`;
   }).join("");
@@ -5380,7 +5651,7 @@ async function ensureLegendarySet() {
       rows = entry.data;
     } else {
       const query = `query SpeciesFlags {
-        pokemon_v2_pokemonspecies(where: {id: {_lte: 1025}}, order_by: {id: asc}, limit: 2000) {
+        pokemonspecies(where: {id: {_lte: 1025}}, order_by: {id: asc}, limit: 2000) {
           id is_legendary is_mythical
         }
       }`;
@@ -5392,7 +5663,7 @@ async function ensureLegendarySet() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.errors) throw new Error("GraphQL");
-      rows = json.data?.pokemon_v2_pokemonspecies || [];
+      rows = json.data?.pokemonspecies || [];
       if (rows.length === 0) throw new Error("0 filas");
       idbSet(SPECIES_FLAGS_KEY, { ts: Date.now(), data: rows });
     }
@@ -5453,7 +5724,7 @@ async function rollRoulette() {
   for (let i = 0; i < target; i++) {
     const card = document.createElement("div");
     card.className = "rou-card spinning";
-    card.innerHTML = `<img src="${spriteFor(pool[Math.floor(Math.random()*pool.length)].id)}"/>`;
+    card.innerHTML = `<img crossorigin="anonymous" data-fit src="${spriteFor(pool[Math.floor(Math.random()*pool.length)].id)}"/>`;
     result.appendChild(card);
   }
 
@@ -5501,10 +5772,10 @@ async function rollRoulette() {
     card.classList.remove("spinning");
     card.innerHTML = `
       <span class="rou-card-num">#${padId(data.id)}</span>
-      <img src="${spriteFor(data.id)}" alt="${data.name}"/>
+      <img crossorigin="anonymous" data-fit src="${spriteFor(data.id)}" alt="${data.name}"/>
       <div class="rou-card-name">${data.name}</div>
       <div class="rou-card-types">
-        ${data.types.map(t => `<span class="type-badge type-${t.type.name}">${t.type.name.toUpperCase()}</span>`).join("")}
+        ${data.types.map(t => `<span class="type-badge type-${t.type.name}">${tipoEs(t.type.name)}</span>`).join("")}
       </div>`;
     card.addEventListener("click", () => {
       switchMode("pokedex");

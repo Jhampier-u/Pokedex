@@ -496,6 +496,43 @@ batalla en vez de dejarlas como dato suelto.
 Para esto se amplió la consulta de naturalezas con `likes_flavor` y
 `hates_flavor` (caché `natures:v2`).
 
+## Tanda 23 — Carcasa de Pokédex, arranque y móvil
+
+Petición: pulir la interfaz, sprites más grandes, móvil sin solapamientos,
+aspecto y arranque de Pokédex real, e instalable en el teléfono.
+
+**Sprites.** El problema no era el tamaño de la imagen sino su margen: un
+Bulbasaur ocupa menos de la mitad de su lienzo de 96×96. Se busca el recuadro
+opaco en un canvas y se escala el dibujo. Los GIF no se miden.
+
+**Carcasa** (`device.css`): lente, ledes, bisel, cruceta, contador LCD y teclas
+de sección. Filtros plegados en un cajón con contador de activos.
+
+**Arranque**: tapa cerrada, encendido y apertura. El progreso es real (espera a
+`catalogReady`, 6 s como máximo), se puede saltar, y en la misma sesión sale
+una versión corta.
+
+**GraphQL caído.** `beta.pokeapi.co` devolvía 521. Al estar pensado para
+degradar en silencio nadie lo notaba: naturalezas neutras, Nuzlocke «no
+disponible», regionales vacías. Migrado a `graphql.pokeapi.co/v1beta2`.
+
+**Español**: tipos, movimientos, habilidades, objetos y lugares, con una sola
+consulta. Los lugares solo cuando la API los traduce (286).
+
+**PWA**: botón de instalar, instrucciones por sistema, icono de Apple,
+maskables rehechos, atajos, y vuelta a la caché a los 2,5 s si la red no va.
+
+De paso: el modal no se veía abierto desde otros modos, quitar un miembro del
+equipo dependía de `:hover`, y Eevee quedaba fuera de su cadena evolutiva.
+
+**Verificado en el navegador**: sin desbordamiento a 320, 375, 768, 812×375,
+1024 y 1366 de ancho; los seis modos y las cinco secciones; recarga con el
+servidor apagado (arranca, 1025 en el catálogo); Garchomp 394 y Blissey 651;
+25 naturalezas; filtros, vacío y lista.
+
+**Sin verificar**: instalación en un teléfono real, Safari, y fluidez de las
+animaciones.
+
 ## Correcciones a lo que dije por el camino
 
 Tres cosas que reporté mal y conviene no repetir:

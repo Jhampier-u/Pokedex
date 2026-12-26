@@ -7,7 +7,7 @@ el motivo: casi todas responden a un problema concreto que ya ocurrió.
 
 ### GraphQL para cargas masivas, con REST como plan B
 
-`beta.pokeapi.co/graphql/v1beta` trae los stats de los 1025 en una petición
+`graphql.pokeapi.co/v1beta2` trae los stats de los 1025 en una petición
 (505 ms) en vez de 1025 peticiones REST. Se usa para stats, flags de legendario
 y naturalezas.
 
@@ -16,7 +16,7 @@ Los otros dos degradan de forma suave: sin flags no se filtran legendarios (y se
 avisa), sin naturalezas todas cuentan como neutras.
 
 **Nombres de campo poco obvios**: la relación de naturaleza es
-`pokemonV2StatByIncreasedStatId` (sube) y `pokemon_v2_stat` (baja). No se
+`StatByIncreasedStatId` (sube) y `stat` (baja). No se
 adivinan; se sacaron por introspección.
 
 ---
@@ -113,3 +113,34 @@ cambios estaban entrelazados dentro de `js/index.js` (`renderAll` toca movesets
 y modo generación en las mismas líneas; `effectiveness()` es la base del modo
 generación). Trocear requiere staging interactivo por hunks, que no está
 disponible aquí. Se hizo un commit con el cuerpo estructurado por bloques.
+
+---
+
+### Rediseño en CSS, sin migrar a framework
+
+`07-REDISENO.md` proponía Svelte pero dejaba la aprobación pendiente. Todo lo
+que se pedía cabía en el código actual, así que no se tomó esa decisión por el
+usuario: la carcasa vive en `device.css` y la migración sigue siendo posible.
+
+---
+
+### Escalar el dibujo, no la imagen
+
+Subir el tamaño del `<img>` desbordaba a los Pokémon grandes, que ya llenan su
+lienzo. Medir el recuadro opaco iguala a todos. Exige `crossorigin="anonymous"`
+en la imagen; si falla la medición se queda a escala 1. Hay un tope (×5) para
+que los diminutos no salgan como cuatro píxeles enormes.
+
+---
+
+### La animación de arranque no retrasa de más
+
+Enseña el progreso real del catálogo, se salta con un toque y se acorta en la
+misma sesión. Una portada fija de varios segundos cansa a la tercera vez.
+
+---
+
+### La caché de sprites no cambia de nombre al subir de versión
+
+El service worker sube `SHELL_CACHE` pero conserva `ASSET_CACHE`: renombrarla
+borraría los sprites que el usuario ya tiene para usar sin conexión.

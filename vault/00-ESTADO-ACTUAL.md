@@ -1,42 +1,43 @@
 # Estado actual
 
 > **Empieza por aquí.** Este archivo dice dónde está el proyecto ahora mismo y
-> qué toca hacer después. Última actualización: **2026-07-30**.
+> qué toca hacer después. Última actualización: **2026-12-25**.
 
 ## Situación
 
 | | |
 |---|---|
 | Rama | `main`, sincronizada con `origin/main` |
-| Último trabajo | Objetos y bayas en el buscador Ctrl+K (`git log -1` para el hash) |
+| Último trabajo | Carcasa de Pokédex, arranque animado e instalación en móvil (`git log -1` para el hash) |
 | Árbol de trabajo | Limpio, todo pusheado |
 | Remoto | https://github.com/Jhampier-u/Pokedex |
 | Desplegado | https://jhampier-u.github.io/Pokedex/ (GitHub Pages, verificado) |
-| Rediseño | Planificado en [`07-REDISENO.md`](07-REDISENO.md), sin empezar |
+| Rediseño | Hecho en CSS sobre el código actual (Tanda 23). La migración a framework de [`07-REDISENO.md`](07-REDISENO.md) sigue sin aprobar |
 | Servidor local | `python -m http.server 5599` (ya está en `.claude/launch.json` como `pokedex-static`) |
 
 ## Qué se acaba de terminar
 
-**Objetos y bayas buscables.** 492 objetos y bayas en el buscador Ctrl+K, con
-búsqueda bilingüe (buscar «zreza» encuentra la Baya Zreza). Ficha de baya con
-sabores y **qué naturalezas la aprecian**, que enlaza con el simulador de
-batalla. Y sprites de objeto en la cadena evolutiva.
+**La app es una Pokédex.** Carcasa roja con lente y ledes, pantalla con bisel,
+cruceta, contador LCD y teclas azules para las cinco secciones de la ficha.
+Arranca con la tapa cerrada, se enciende y se abre. En móvil la navegación es
+una barra inferior; en escritorio, el aparato abierto en dos mitades.
 
-Se descartó hacer una **sección** de bayas: habría sido el catálogo aislado que
-se desaconsejó en la Tanda 21. Meterlas en el buscador las hace alcanzables sin
-crear una vista que nadie visita.
+**Los sprites llenan la pantalla.** Se mide el dibujo real de cada uno y se
+escala, en vez de escalar el lienzo con su margen transparente.
+
+**GraphQL vuelve a funcionar.** El endpoint antiguo había dejado de responder
+y con él las naturalezas, los juegos de Nuzlocke y las regionales.
+
+**Instalable**: botón propio, instrucciones para iPhone y Android, iconos
+nuevos y atajos.
 
 ## Qué toca ahora
 
-**Hay un rediseño planificado y sin empezar**: ver
-[`07-REDISENO.md`](07-REDISENO.md). Están tomadas las decisiones de gusto
-(consola CRT, framework completo, offline negociable, todas las pantallas) y
-hay un plan por fases. Falta aprobar tres cosas, listadas al final de ese
-documento.
-
-Si se retoma el rediseño, **la Fase 0 no exige migrar nada** y ya mejora la
-app: transiciones entre modos, animaciones en las pantallas que tienen cero, y
-profundidad al nivel de la Pokédex.
+1. **Probar la instalación en un móvil real.** Solo se ha comprobado que el
+   manifest, los iconos y el arranque sin servidor son correctos.
+2. **Mirar la fluidez de las animaciones en un dispositivo de verdad**: el
+   panel de pruebas pinta ~1 fotograma por segundo y no permite juzgarla.
+3. El resto, en [`03-PENDIENTES.md`](03-PENDIENTES.md).
 
 ## Antes de tocar nada
 

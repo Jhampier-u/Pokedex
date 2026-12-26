@@ -1,6 +1,8 @@
 # Rediseño: investigación y propuesta
 
-> **Estado: propuesta, nada implementado.** Documento de planificación escrito
+> **Estado (2026-12-25): la parte visual se hizo en CSS, sin framework** (Tanda
+> 23: carcasa, pantalla CRT, arranque). La migración sigue sin aprobar, y las
+> medidas del diagnóstico son anteriores a ese cambio. Documento de planificación escrito
 > el 2026-07-31. Las decisiones de gusto ya están tomadas (ver abajo); lo que
 > falta es aprobar el plan y empezar.
 

@@ -9,6 +9,13 @@ Ordenado por retorno respecto al esfuerzo. Nada de esto está empezado.
 
 ---
 
+## 0. Comprobar la Tanda 23 en un teléfono · esfuerzo bajo
+
+Instalarla en Android y en iPhone, y mirar que la tapa y el carrusel van
+fluidos. En Safari, además, las áreas seguras y la voz.
+
+---
+
 ## 1. Nuzlocke: lo que aún falta · esfuerzo bajo-medio
 
 Fases 1 y 2 hechas. Ideas que quedaron fuera:

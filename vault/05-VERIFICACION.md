@@ -184,6 +184,29 @@ El «108 selectores CSS duplicados» que reporté era un artefacto de mi propio
 grep (truncaba en el primer `:` o `.`). Antes de dar una cifra como hallazgo,
 comprueba que mide lo que crees.
 
+### El panel del navegador pinta ~1 fotograma por segundo
+
+Si está en segundo plano, las capturas pillan las animaciones a medias (todo
+rojizo, sprites entrando). No es un fallo: repite la captura. Y no sirve para
+juzgar si algo va fluido.
+
+### Un GraphQL caído no se nota
+
+Las consultas degradan en silencio. Si faltan naturalezas o los juegos de
+Nuzlocke salen «no disponible», mira la consola antes que el código: en
+diciembre de 2026 el host antiguo llevaba tiempo caído.
+
+### Una imagen cacheada sin CORS rompe el canvas
+
+Las respuestas opacas que guardó el service worker antiguo no valen para un
+`<img crossorigin>`: la imagen falla. `sw.js` las ignora y vuelve a pedirlas.
+
+### `switchMode("dex")` deja la página en blanco
+
+El modo se llama `pokedex`. Con un nombre inventado se ocultan todos y una
+auditoría de desbordamiento da «ok» sin medir nada: comprueba también que el
+panel tenga altura.
+
 ## Valores buenos para contrastar
 
 | Comprobación | Valor correcto |
