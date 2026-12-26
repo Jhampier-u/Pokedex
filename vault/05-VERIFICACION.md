@@ -213,6 +213,18 @@ En `github.io`, el panel del navegador de pruebas da «An unknown error occurred
 when fetching the script». En Chrome se registra y se activa bien (comprobado
 el 2026-12-26, y ofrece instalar la app). En localhost sí funciona en el panel.
 
+### El panel no tiene barra de estado: hay que simularla
+
+`env(safe-area-inset-*)` vale 0 en el panel, así que un botón bajo la barra de
+estado del iPhone parece correcto. Antes de dar por buena una ventana:
+`document.documentElement.style.setProperty('--safe-t', '59px')` (y `--safe-b`
+a `34px`). Por eso el CSS usa siempre las variables y no `env()` directo.
+
+### El texto mide distinto en Safari
+
+Las filas de datos salieron un 15 % más altas en iPhone que en Chromium. No des
+por hecho un alto: fuerza `min-height` en el vecino y mira si algo se solapa.
+
 ## Valores buenos para contrastar
 
 | Comprobación | Valor correcto |

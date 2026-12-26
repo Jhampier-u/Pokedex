@@ -3904,7 +3904,7 @@ function renderSpriteGallery() {
           <div class="gal-fila">
             ${items.map(i => `
               <figure class="gal-item${i.animado ? " gal-anim" : ""}">
-                <img src="${i.url}" alt="${VISTA_LABELS[i.vista] || i.vista}" loading="lazy"/>
+                <img crossorigin="anonymous" data-fit src="${i.url}" alt="${VISTA_LABELS[i.vista] || i.vista}" loading="lazy"/>
                 <figcaption>${VISTA_LABELS[i.vista] || i.vista}${i.animado ? " ▶" : ""}</figcaption>
               </figure>`).join("")}
           </div>

@@ -1,14 +1,14 @@
 # Estado actual
 
 > **Empieza por aquí.** Este archivo dice dónde está el proyecto ahora mismo y
-> qué toca hacer después. Última actualización: **2026-12-25**.
+> qué toca hacer después. Última actualización: **2026-12-26**.
 
 ## Situación
 
 | | |
 |---|---|
 | Rama | `main`, sincronizada con `origin/main` |
-| Último trabajo | Carcasa de Pokédex, arranque animado e instalación en móvil (`git log -1` para el hash) |
+| Último trabajo | Dos fallos vistos en un iPhone: sprite sobre los datos y galería sin salida (`git log -1` para el hash) |
 | Árbol de trabajo | Limpio, todo pusheado |
 | Remoto | https://github.com/Jhampier-u/Pokedex |
 | Desplegado | https://jhampier-u.github.io/Pokedex/ (GitHub Pages, verificado) |
@@ -16,6 +16,11 @@
 | Servidor local | `python -m http.server 5599` (ya está en `.claude/launch.json` como `pokedex-static`) |
 
 ## Qué se acaba de terminar
+
+**Dos fallos vistos en un iPhone real (Tanda 24).** El sprite de la ficha tapaba
+«Altura», «Peso» y «Exp. base», y la galería de sprites no se podía cerrar
+porque la ✕ quedaba bajo la barra de estado. Corregidos y probados con barra de
+estado simulada; falta confirmarlo en el teléfono.
 
 **La app es una Pokédex.** Carcasa roja con lente y ledes, pantalla con bisel,
 cruceta, contador LCD y teclas azules para las cinco secciones de la ficha.
@@ -33,8 +38,7 @@ nuevos y atajos.
 
 ## Qué toca ahora
 
-1. **Probar la instalación en un móvil real.** Solo se ha comprobado que el
-   manifest, los iconos y el arranque sin servidor son correctos.
+1. **Confirmar la Tanda 24 en el iPhone** y probar la instalación en Android.
 2. **Mirar la fluidez de las animaciones en un dispositivo de verdad**: el
    panel de pruebas pinta ~1 fotograma por segundo y no permite juzgarla.
 3. El resto, en [`03-PENDIENTES.md`](03-PENDIENTES.md).

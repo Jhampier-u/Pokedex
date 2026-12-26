@@ -533,6 +533,26 @@ servidor apagado (arranca, 1025 en el catálogo); Garchomp 394 y Blissey 651;
 **Sin verificar**: instalación en un teléfono real, Safari, y fluidez de las
 animaciones.
 
+## Tanda 24 — Fallos vistos en un iPhone
+
+**El sprite tapaba los datos.** `.profile-art` tenía `aspect-ratio: 1` y se
+estiraba al alto de la fila, así que el ancho salía del alto. En iPhone los
+datos ocupan 156 px de alto y no 136: el recuadro crecía 20 px y se salía de su
+columna. Ahora el ancho lo manda la columna.
+
+**No se podía salir de la galería.** La ✕ era `absolute` y `.gal-card` no estaba
+posicionada: se colgaba de la ventana, a 6 px del borde superior, bajo la barra
+de estado. Ahora va en la cabecera, y todas las ventanas dejan libres las áreas
+seguras.
+
+De paso, los sprites de juego de la galería usan `data-fit`: los «sin fondo»
+salían diminutos.
+
+**Verificado**: fallo reproducido forzando 156 px de alto (hueco de −4 px) y
+corregido hasta 230 px (hueco de 16 o más); cierre con la ✕ y tocando fuera; ✕
+alcanzable en las cinco ventanas con 59 px de barra simulada; 320, 402, 768,
+812×375 y 1366. **Sin verificar** en Safari.
+
 ## Correcciones a lo que dije por el camino
 
 Tres cosas que reporté mal y conviene no repetir:

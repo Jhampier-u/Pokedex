@@ -9,10 +9,11 @@ Ordenado por retorno respecto al esfuerzo. Nada de esto está empezado.
 
 ---
 
-## 0. Comprobar la Tanda 23 en un teléfono · esfuerzo bajo
+## 0. Comprobar las Tandas 23 y 24 en un teléfono · esfuerzo bajo
 
 Instalarla en Android y en iPhone, y mirar que la tapa y el carrusel van
-fluidos. En Safari, además, las áreas seguras y la voz.
+fluidos. En el iPhone, además, que el sprite no tapa los datos, que la galería
+se cierra con la ✕, y la voz.
 
 ---
 

@@ -401,8 +401,13 @@ img[data-fit] { pointer-events: none; }
 .data-panel > * { min-width: 0; }
 @keyframes panelIn { from { opacity: 0; transform: translateY(6px); } }
 
-.profile { display: grid; grid-template-columns: 136px 1fr; gap: 14px; align-items: stretch; }
+/* El ancho del recuadro lo manda su columna, nunca el alto de la fila. Estirado
+   (stretch) y con aspect-ratio, el navegador deduce el ancho a partir del alto:
+   en iPhone los datos ocupan más alto y el sprite crecía hasta tapar «Altura»,
+   «Peso» y «Exp. base». */
+.profile { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 14px; align-items: stretch; }
 .profile-art {
+  width: 100%; align-self: center;
   position: relative; aspect-ratio: 1; padding: 8px; cursor: zoom-in;
   background: radial-gradient(circle, rgba(var(--accent-r), var(--accent-g), var(--accent-b), .38), transparent 70%), #0B0E0E;
   border: 2px solid #2C3335; border-radius: 8px;
@@ -473,9 +478,28 @@ img[data-fit] { pointer-events: none; }
 .recent-panel { height: 100dvh; padding: var(--safe-t) var(--safe-r) var(--safe-b) 0; visibility: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s .28s; }
 .recent-panel.open { visibility: visible; transition-delay: 0s; }
 .toast { bottom: calc(var(--nav-h) + var(--safe-b) + 16px); width: max-content; max-width: calc(100vw - 32px); text-align: center; letter-spacing: 0; font-size: 14px; }
-.help-card { max-height: 88dvh; overflow-y: auto; }
+/* Las ventanas respetan la barra de estado del móvil. En la app instalada la
+   página llega hasta el borde físico (viewport-fit=cover) y los toques sobre la
+   barra de estado no llegan a la web: una ✕ ahí debajo no se puede pulsar. */
+.modal-overlay, .help-overlay, .gallery-overlay {
+  padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
+}
+.help-card, .modal-card { max-height: min(88dvh, 100%); overflow-y: auto; }
+.gal-card { max-height: 100%; }
+.gal-body { min-height: 0; overscroll-behavior: contain; }
+.gal-item { overflow: hidden; }
 .help-close, .recent-close { width: 44px; height: 44px; }
 .help-close { top: 6px; right: 6px; }
+/* En la galería la ✕ va dentro de la cabecera, en el flujo. Con position:
+   absolute se colgaba de la ventana entera, no de la tarjeta, y en iPhone
+   quedaba bajo la barra de estado: no había forma de salir. */
+.gal-head > div { min-width: 0; }
+.gal-head { align-items: center; }
+.gal-title { font-size: clamp(17px, 5vw, 22px); line-height: 1.5; letter-spacing: 1px; overflow-wrap: anywhere; }
+.gal-head .help-close {
+  position: static; flex-shrink: 0; margin-right: -6px;
+  background: #1D2224; border: 2px solid #3A4245; border-radius: 50%;
+}
 .modal-close { width: 40px; height: 40px; }
 
 .install-icon { display: block; margin: 0 auto 16px; image-rendering: pixelated; }
@@ -608,7 +632,7 @@ img[data-fit] { pointer-events: none; }
   .controls { grid-template-columns: minmax(0, 1fr) 108px; gap: 10px; }
   .dpad { grid-template: repeat(3, 36px) / repeat(3, 36px); }
   .st-label { font-size: 12px; transform: scaleX(.86); }
-  .profile { grid-template-columns: 108px 1fr; }
+  .profile { grid-template-columns: 108px minmax(0, 1fr); }
 }
 /* Móvil apaisado: pantalla y mandos en paralelo */
 @media (min-width: 720px) {
@@ -618,7 +642,7 @@ img[data-fit] { pointer-events: none; }
   .mode-tab { font-size: 13px; }
   .dex-key { font-size: 15px; }
   .data-panel { padding: 22px; }
-  .profile { grid-template-columns: 190px 1fr; gap: 22px; }
+  .profile { grid-template-columns: 190px minmax(0, 1fr); gap: 22px; }
   .controls { grid-template-columns: minmax(0, 1fr) 144px; gap: 12px 26px; }
   .dpad { grid-template: repeat(3, 48px) / repeat(3, 48px); }
   .stage-tool { height: 48px; }
